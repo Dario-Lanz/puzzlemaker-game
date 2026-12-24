@@ -97,6 +97,22 @@ export class Spiel {
     }
     T.map((_, i) => i).sort((a, b) => T[a].z - T[b].z).forEach((i, k) => { T[i].z = k; });
   }
+  // Lose Teile zurück an ihre Plätze vom Anfang. Der Startwert liefert dieselbe Unordnung noch einmal.
+  // Gewendet, gedreht und verbunden bleibt, was schon gewendet, gedreht und verbunden ist.
+  unordnen() {
+    const { B, H, spalten, zeilen, startwert, drehen, seiten, teile: T } = this.s, a = new Spiel({ B, H, spalten, zeilen, startwert, drehen, seiten }).s, q = a.tisch, grosse = [], kleine = [];
+    this.s.tisch = q;
+    for (const l of this.gruppen().values()) {
+      if (T[l[0]].fest) continue;
+      if (l.length === 1) { const t = T[l[0]], u = a.teile[l[0]]; t.x = u.x; t.y = u.y; t.w = u.w; kleine.push(l[0]); continue; }
+      // Verbundene Teile: an den Platz eines ihrer Teile, sofern der Rahmen frei bleibt, sonst liegen lassen
+      grosse.push(l); const k = this.kasten(l), auf = (x, y) => [Math.max(q.x0 - k.x0, Math.min(q.x1 - k.x1, x)), Math.max(q.y0 - k.y0, Math.min(q.y1 - k.y1, y))];
+      const ziel = l.map(i => auf(a.teile[i].x - T[i].x, a.teile[i].y - T[i].y)).find(([x, y]) => k.x1 + x <= 0 || k.x0 + x >= B || k.y1 + y <= 0 || k.y0 + y >= H);
+      this.verschiebe(l, ...(ziel || auf(0, 0)));
+    }
+    for (const l of grosse.sort((x, y) => y.length - x.length)) this.nachOben(l);
+    kleine.sort((x, y) => a.teile[x].z - a.teile[y].z).forEach(i => { T[i].z = ++this.hoch; });
+  }
   // Lose Teile ohne Überlappung rund um den Rahmen legen. art: mischen, ordnen oder rand (Randteile nach außen)
   verteile(seiten, art, z = zufall((this.s.startwert + this.hoch) >>> 0)) {
     const { B, H } = this.s, F = this.form, T = this.s.teile, platz = 2 * (Math.max(F.cb, F.ch) / 2 + F.ueber) * 1.01, luft = 0.25 * F.u;

@@ -96,3 +96,6 @@ dialog { border: 0; padding: 0; border-radius: 26px; background: var(--flaeche);
 #wahl .haupt { position: sticky; bottom: 0; flex: none; box-shadow: 0 0 0 8px var(--grund); } #wahl > * { flex: none; }
 .gesten ~ .haupt { position: sticky; bottom: 0; box-shadow: 0 0 0 10px var(--flaeche); } .gesten .geste:last-child:nth-child(odd) { grid-column: 1 / -1; }
 @media (min-width: 761px) { .geste svg { height: 84px; } .geste { padding: 8px 14px 12px; } }
+#leiste button.matt { opacity: .4; }
+@media (max-width: 1000px) and (min-width: 761px) { #hilfen button { min-width: 0; width: 72px; white-space: normal; line-height: 1.15; } #leiste > button { min-width: 54px; } }
+@media (max-width: 760px) { #hilfen button { font-size: 11px; padding: 5px 0; } }

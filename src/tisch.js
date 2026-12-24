@@ -74,6 +74,7 @@ export class Tisch {
   bild1() { this.alt = true; if (this.spiel) this.male(performance.now()); this.neu(); }
   passend(q = this.spiel.s.tisch) { const f = this.frei, k = Math.min(this.b / (q.x1 - q.x0), f.h / (q.y1 - q.y0)) * 0.98; if (q === this.spiel.s.tisch) this.passK = k; return { k, x: this.b / 2 - (q.x0 + q.x1) / 2 * k, y: f.o + f.h / 2 - (q.y0 + q.y1) / 2 * k }; }
   rahmenSicht() { const { B, H } = this.spiel.s, r = Math.max(B, H) * 0.06; return this.passend({ x0: -r, y0: -r, x1: B + r, y1: H + r }); }
+  istGanz() { const v = this.passend(); return Math.abs(this.v.k / v.k - 1) < 0.01 && Math.hypot(this.v.x - v.x, this.v.y - v.y) < 6; }
   einpassen() { this.v = this.passend(); this.alt = true; this.neu(); this.melde("sicht"); }
   welt(x, y) { return [(x - this.v.x) / this.v.k, (y - this.v.y) / this.v.k]; }
   begrenze(v) {
@@ -112,6 +113,8 @@ export class Tisch {
       if (i >= 0 && maus && e.button === 2) { this.viertel(i); this.modus = "warten"; }
       else if (i >= 0) this.greife(i, p); else this.sichtStart();
     } else if (this.modus === "dreh") this.neuGefasst();
+    // Ein Finger hält das Teil schon: der zweite dreht es, egal wo er aufsetzt. Das Teil bleibt am ersten Finger.
+    else if (n === 2 && this.halt && (this.halt.bewegt || performance.now() - this.halt.t > 200)) this.drehe(this.halt.i, this.abstaende(), [...this.zeiger.keys()][0]);
     else {
       // Zwei Finger: auseinander vergrößert, im Kreis dreht das Teil. Was gemeint ist, zeigt die Bewegung. Drei Finger drehen das Teil immer.
       const i = this.gemeint(p), start = this.abstaende();
@@ -122,21 +125,22 @@ export class Tisch {
   }
   // Welches Teil meinen die Finger? Das gehaltene, das zwischen den Fingern oder das unter dem letzten Finger
   gemeint(p) {
-    if (this.halt?.bewegt) return this.halt.i;
     const s = this.schwer(); let i = -1; if (s.ab < 95) i = this.trifft(s.x, s.y, false);
     if (i < 0 && this.halt) i = this.halt.i; if (i < 0 && this.modus === "paar") i = this.griff.i;
     if (i < 0) for (const q of [p, ...this.zeiger.values()]) { i = this.trifft(q.x, q.y, false); if (i >= 0) break; }
     return i;
   }
-  // Schon gezogenes Teil dort ablegen, nur berührtes unverändert lassen
-  weglegen() { if (this.halt) this.halt.bewegt ? this.lege(true) : this.zurueck(); }
+  // Nur berührtes Teil unverändert lassen
+  weglegen() { if (this.halt) this.zurueck(); }
+  // Punkt, an dem das Teil hängt: der haltende Finger, sonst die Mitte aller Finger
+  stelle() { return this.zeiger.get(this.halt?.anker) || this.schwer(); }
   abstaende() { const s = this.schwer(), m = new Map(); for (const [k, p] of this.zeiger) m.set(k, [p.x - s.x, p.y - s.y]); return m; }
-  drehe(i, start) {
-    const s = this.schwer(); if (!this.halt || !this.halt.set.has(i)) { if (this.halt) this.zurueck(); this.greife(i, s); }
-    const h = this.halt, [x, y] = this.welt(s.x, s.y); this.spiel.verschiebe(h.l, h.dx, h.dy); Object.assign(h, { wx: x, wy: y, dx: 0, dy: 0, ax: 0, ay: 0, winkel: 0, basis: 0, start, bewegt: true }); this.modus = "dreh"; this.ziehe();
+  drehe(i, start, anker = null) {
+    let s = this.schwer(); if (!this.halt || !this.halt.set.has(i)) { if (this.halt) this.zurueck(); this.greife(i, s); }
+    const h = this.halt; h.anker = anker; s = this.stelle(); const [x, y] = this.welt(s.x, s.y); this.spiel.verschiebe(h.l, h.dx, h.dy); Object.assign(h, { rest: 0, wx: x, wy: y, dx: 0, dy: 0, ax: 0, ay: 0, winkel: 0, basis: 0, start, bewegt: true }); this.modus = "dreh"; this.ziehe();
   }
   // Ein Finger kam dazu oder ging weg: Lage und Winkel behalten
-  neuGefasst() { const h = this.halt, s = this.schwer(), [x, y] = this.welt(s.x, s.y); h.basis = h.winkel; h.start = this.abstaende(); h.ax = x - h.wx - h.dx; h.ay = y - h.wy - h.dy; }
+  neuGefasst() { const h = this.halt, s = this.stelle(), [x, y] = this.welt(s.x, s.y); h.basis = h.winkel; h.start = this.abstaende(); h.ax = x - h.wx - h.dx; h.ay = y - h.wy - h.dy; }
   // Einmal je Bild, wenn beide Finger ihre neue Stelle gemeldet haben
   entscheide() {
     const g = this.griff, [[ax, ay], [bx, by]] = [...g.start.values()], [a, b] = [...this.zeiger.values()], x0 = bx - ax, y0 = by - ay, l = Math.hypot(x0, y0) || 1, x = b.x - a.x - x0, y = b.y - a.y - y0;
@@ -160,12 +164,10 @@ export class Tisch {
       const tipp = !this.halt.bewegt && performance.now() - p.t < 350, i = this.halt.i; this.lege(!tipp); this.modus = null;
       if (tipp) { const g = this.spiel.s.teile[i].g, z = performance.now(); if (this.tipp && this.tipp.g === g && z - this.tipp.t < 420) { this.tipp = null; this.viertel(i); } else this.tipp = { g, t: z }; }
     } else if (this.modus === "paar") {
-      // Nichts entschieden: ein gezogenes Teil bleibt am verbliebenen Finger, sonst passiert nichts
-      if (this.halt?.bewegt && this.zeiger.size) { this.modus = "zieh"; this.neuGefasst(); } else { this.weglegen(); this.modus = "warten"; }
+      // Nichts entschieden, nichts passiert
+      this.weglegen(); this.modus = "warten";
     } else if (this.modus === "dreh" && this.zeiger.size > 1) this.neuGefasst();
-    else if (this.modus === "dreh") {
-      const i = this.halt.i; this.drehEnde(); const rest = [...this.zeiger.values()][0];
-      if (rest && !this.spiel.s.teile[i].fest) this.greife(i, rest, true); else this.modus = this.zeiger.size ? "warten" : null;
+    else if (this.modus === "dreh") { this.drehEnde();
     } else if (this.modus === "sicht" && this.zeiger.size) this.sichtStart();
     if (!this.zeiger.size) this.modus = null;
     this.neu();
@@ -177,7 +179,7 @@ export class Tisch {
     this.halt = { i, l, set: new Set(l), wx, wy, dx: 0, dy: 0, ax: 0, ay: 0, basis: 0, winkel: 0, w0, bewegt, t: performance.now() }; this.modus = "zieh"; this.alt = true; this.neu();
   }
   ziehe() {
-    const h = this.halt, s = this.schwer(), q = this.spiel.s.tisch, [x, y] = this.welt(s.x, s.y);
+    const h = this.halt, s = this.schwer(), o = this.stelle(), q = this.spiel.s.tisch, [x, y] = this.welt(o.x, o.y);
     h.dx = klemme(x - h.ax, q.x0, q.x1) - h.wx; h.dy = klemme(y - h.ay, q.y0, q.y1) - h.wy;
     if (this.modus === "dreh") {
       // Drehung, die am besten zu allen Fingern passt
@@ -186,10 +188,14 @@ export class Tisch {
     }
     this.neu();
   }
+  // Auf 90 Grad einrasten und am verbliebenen Finger weiter verschieben
   drehEnde() {
-    const h = this.halt, q = Math.sign(h.winkel) * Math.floor(Math.abs(h.winkel) / V + 0.65), rest = h.winkel - q * V; this.spiel.verschiebe(h.l, h.dx, h.dy); const px = h.wx + h.dx, py = h.wy + h.dy;
-    this.spiel.drehe(h.l, q, px, py); this.halt = null; this.schwinge(h.l, rest, px, py); if (!this.zeiger.size) this.einrasten(h.l); this.abschluss();
+    const h = this.halt, q = Math.sign(h.winkel) * Math.floor(Math.abs(h.winkel) / V + 0.65), rest = h.winkel - q * V, px = h.wx + h.dx, py = h.wy + h.dy;
+    this.spiel.verschiebe(h.l, h.dx, h.dy); this.spiel.drehe(h.l, q, px, py);
+    Object.assign(h, { wx: px, wy: py, dx: 0, dy: 0, winkel: 0, rest: this.wenigBewegung ? 0 : rest, tRest: performance.now() }); this.modus = "zieh"; this.neuGefasst(); this.neu();
   }
+  // Schwingt nach dem Drehen weich in die gerade Lage
+  restwinkel(h, t) { return h.rest ? h.rest * (1 - aus((t - h.tRest) / 170)) : 0; }
   // Doppeltippen: verkehrt liegendes Teil umdrehen, sonst um 90 Grad drehen
   viertel(i) {
     const T = this.spiel.s.teile; if (T[i].fest) return; this.merke();
@@ -200,7 +206,7 @@ export class Tisch {
   schwinge(l, w, x, y) { if (!this.wenigBewegung && Math.abs(w) > 0.01) this.schwung = { set: new Set(l), w, x, y, t: performance.now(), dauer: 170 }; }
   // Abgebrochener Griff: alles liegt wieder wie vorher
   zurueck() { if (this.vorher) for (const i of this.halt.l) { const { x, y, r, w } = this.vorher.teile[i]; Object.assign(this.spiel.s.teile[i], { x, y, r, w }); } this.vorher = null; this.halt = null; this.alt = true; this.neu(); }
-  lege(rasten) { const h = this.halt; this.spiel.verschiebe(h.l, h.dx, h.dy); this.halt = null; if (rasten) this.einrasten(h.l); this.abschluss(); }
+  lege(rasten) { const h = this.halt; this.spiel.verschiebe(h.l, h.dx, h.dy); this.halt = null; this.schwinge(h.l, this.restwinkel(h, performance.now()), h.wx + h.dx, h.wy + h.dy); if (rasten) this.einrasten(h.l); this.abschluss(); }
   einrasten(l) {
     const T = this.spiel.s.teile, neu = this.spiel.raste(T[l[0]].g, NAEHE[this.einst().naehe] || NAEHE.normal); this.spiel.kleineNachOben(this.spiel.gruppe(T[l[0]].g));
     if (neu) { this.effekte.push({ l: neu.length > 40 ? l : neu, t: performance.now() }); this.schwung = null; this.melde("klick"); }
@@ -227,7 +233,7 @@ export class Tisch {
   abschluss() { this.schritt(); if (this.nurRand) { this.randMerken(); if (this.spiel.randFertig()) { this.nurRand = false; this.melde("rand"); } } this.alt = true; this.neu(); this.melde("stand"); if (this.spiel.fertig()) this.feier(); }
 
   ordne(art) {
-    if (this.halt || this.film) return; const T = this.spiel.s.teile, von = T.map(t => [t.x, t.y, t.r * V + t.w]); this.merke(); this.spiel.verteile(this.seiten, art); this.schritt();
+    if (this.halt || this.film) return; const T = this.spiel.s.teile, von = T.map(t => [t.x, t.y, t.r * V + t.w]); this.merke(); if (art === "unordnung") this.spiel.unordnen(); else this.spiel.verteile(this.seiten, art); this.schritt();
     if (!this.wenigBewegung) this.flug = { von, t: performance.now(), dauer: 520 };
     this.einpassen(); this.melde("stand");
   }
@@ -313,8 +319,8 @@ export class Tisch {
     }
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, this.canvas.width, this.canvas.height); c.drawImage(this.ruhe, 0, 0);
     if (lose) {
-      const h = this.halt, s = this.schwung, px = h ? h.wx : s.x, py = h ? h.wy : s.y, q = h ? 0 : klemme((t - s.t) / s.dauer, 0, 1), w = h ? h.winkel : s.w * (1 - aus(q)), m = h ? 1 + 0.045 * aus((t - h.t) / 120) : s.wende ? 1 + 0.22 * Math.sin(Math.PI * q) : 1, sx = s && s.wende ? -Math.cos(Math.PI * weich(q)) : undefined, gerade = h ? h.w0 * (1 - aus((t - h.t) / 150)) : 0, C = Math.cos(w) * m, S = Math.sin(w) * m;
-      if (h && t - h.t < 160) this.neu();
+      const h = this.halt, s = this.schwung, px = h ? h.wx : s.x, py = h ? h.wy : s.y, q = h ? 0 : klemme((t - s.t) / s.dauer, 0, 1), w = h ? h.winkel + this.restwinkel(h, t) : s.w * (1 - aus(q)), m = h ? 1 + 0.045 * aus((t - h.t) / 120) : s.wende ? 1 + 0.22 * Math.sin(Math.PI * q) : 1, sx = s && s.wende ? -Math.cos(Math.PI * weich(q)) : undefined, gerade = h ? h.w0 * (1 - aus((t - h.t) / 150)) : 0, C = Math.cos(w) * m, S = Math.sin(w) * m;
+      if (h && (t - h.t < 160 || h.rest && t - h.tRest < 180)) this.neu();
       const l = [...lose], o = i => { const x = T[i].x - px, y = T[i].y - py; return [px + (h ? h.dx : 0) + x * C - y * S, py + (h ? h.dy : 0) + x * S + y * C]; };
       for (const i of l) this.wurf(c, i, ...o(i), T[i].r * V + w + gerade, m, h || sx !== undefined ? this.tief * 3 : this.tief, sx); for (const i of l) this.teil(c, i, ...o(i), T[i].r * V + w + gerade, m, sx);
     }
