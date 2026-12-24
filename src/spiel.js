@@ -1,0 +1,134 @@
+// Spiellogik ohne Oberfläche. Ein Stand ist ein einfaches Objekt und lässt sich unverändert speichern.
+// Teil: x, y Mitte auf dem Tisch, r Vierteldrehungen, g Gruppe, fest liegt im Rahmen, z Höhe im Stapel,
+// w leichte Schräglage bis zum ersten Anfassen, v liegt auf der Vorderseite (Rückseite sichtbar)
+import { zerlege, zufall } from "./formen.js";
+
+export const dreh = (r, x, y) => { r = ((r % 4) + 4) % 4; return r === 0 ? [x, y] : r === 1 ? [-y, x] : r === 2 ? [-x, -y] : [y, -x]; };
+export const NAEHE = { genau: 0.12, normal: 0.2, leicht: 0.32 };
+
+export class Spiel {
+  constructor(stand) {
+    this.s = stand;
+    this.form = zerlege(stand);
+    if (!stand.teile) {
+      const z = zufall(stand.startwert ^ 0x5bd1e995);
+      stand.teile = this.form.teile.map((t, i) => ({ x: t.hx, y: t.hy, r: stand.drehen ? Math.floor(z() * 4) : 0, g: i, fest: false, z: i, w: 0, v: false }));
+      this.streue(stand.seiten || 1.4, z);
+    }
+    this.hoch = stand.teile.reduce((m, t) => Math.max(m, t.z), 0);
+  }
+  get n() { return this.s.teile.length; }
+  gruppe(g) { const l = []; this.s.teile.forEach((t, i) => { if (t.g === g) l.push(i); }); return l; }
+  gruppen() { const m = new Map(); this.s.teile.forEach((t, i) => m.has(t.g) ? m.get(t.g).push(i) : m.set(t.g, [i])); return m; }
+  gelegt() { let n = 0; for (const l of this.gruppen().values()) if (l.length > 1 || this.s.teile[l[0]].fest) n += l.length; return n; }
+  fertig() { return this.s.teile.every(t => t.fest); }
+  randFertig() {
+    const l = this.form.teile.map((f, i) => f.rand ? this.s.teile[i] : null).filter(Boolean);
+    return l.every(t => t.fest) || l.every(t => t.g === l[0].g);
+  }
+  // Halbe Ausdehnung eines Teils samt Nasen, je nach Drehung
+  mass(r) { const { cb, ch, ueber } = this.form, b = cb / 2 + ueber, h = ch / 2 + ueber; return r % 2 ? [h, b] : [b, h]; }
+  kasten(l) {
+    let x0 = 1 / 0, y0 = 1 / 0, x1 = -1 / 0, y1 = -1 / 0;
+    for (const i of l) { const t = this.s.teile[i], [b, h] = this.mass(t.r); x0 = Math.min(x0, t.x - b); x1 = Math.max(x1, t.x + b); y0 = Math.min(y0, t.y - h); y1 = Math.max(y1, t.y + h); }
+    return { x0, y0, x1, y1 };
+  }
+  verschiebe(l, dx, dy) { for (const i of l) { this.s.teile[i].x += dx; this.s.teile[i].y += dy; } }
+  nachOben(l) { l.slice().sort((a, b) => this.s.teile[a].z - this.s.teile[b].z).forEach(i => { this.s.teile[i].z = ++this.hoch; }); }
+  drehe(l, viertel, px, py) {
+    for (const i of l) { const t = this.s.teile[i], [x, y] = dreh(viertel, t.x - px, t.y - py); t.x = px + x; t.y = py + y; t.r = (((t.r + viertel) % 4) + 4) % 4; }
+  }
+  // Nach dem Loslassen: einrasten. Liefert die beteiligten Teile oder null.
+  raste(g, naehe = NAEHE.normal) {
+    const T = this.s.teile, F = this.form.teile, tol = naehe * this.form.u; let l = this.gruppe(g), traf = false;
+    for (let weiter = true; weiter;) {
+      weiter = false;
+      if (!T[l[0]].fest && T[l[0]].r === 0) {
+        const t = T[l[0]], dx = F[l[0]].hx - t.x, dy = F[l[0]].hy - t.y;
+        if (!T[l[0]].v && Math.hypot(dx, dy) <= tol) { this.setzeFest(l); traf = true; }
+      }
+      suche: for (const i of l) for (const n of F[i].nachbarn) {
+        if (n < 0 || T[n].g === T[i].g || T[n].r !== T[i].r || T[n].v || T[i].v || Math.abs(T[n].w) > 0.3) continue;
+        const [ex, ey] = dreh(T[i].r, F[n].hx - F[i].hx, F[n].hy - F[i].hy), dx = T[n].x - ex - T[i].x, dy = T[n].y - ey - T[i].y;
+        if (Math.hypot(dx, dy) > tol) continue;
+        const andere = this.gruppe(T[n].g), fest = T[n].fest || T[i].fest;
+        if (T[i].fest) this.verschiebe(andere, -dx, -dy); else this.verschiebe(l, dx, dy);
+        for (const k of andere) { T[k].g = T[i].g; T[k].w = 0; }
+        l = l.concat(andere); traf = weiter = true;
+        if (fest) this.setzeFest(l);
+        break suche;
+      }
+    }
+    // Ganzes Bild außerhalb des Rahmens fertig: an seinen Platz legen
+    if (l.length === this.n && !T[0].fest) { l.forEach(i => { T[i].r = 0; }); this.setzeFest(l); }
+    return traf ? l : null;
+  }
+  setzeFest(l) { for (const i of l) { const t = this.s.teile[i]; t.x = this.form.teile[i].hx; t.y = this.form.teile[i].hy; t.r = 0; t.w = 0; t.fest = true; } }
+  wende(i) { const t = this.s.teile[i]; if (!t.v) return false; t.v = false; t.w = 0; return true; }
+  // Kleinere Gruppen nicht unter einer großen verschwinden lassen
+  kleineNachOben(l) {
+    const k = this.kasten(l), rein = [];
+    for (const [g, m] of this.gruppen()) {
+      if (m.length >= l.length || g === this.s.teile[l[0]].g || this.s.teile[m[0]].fest) continue;
+      const q = this.kasten(m); if (q.x0 < k.x1 && q.x1 > k.x0 && q.y0 < k.y1 && q.y1 > k.y0) rein.push(...m);
+    }
+    this.nachOben(rein);
+  }
+  // Ausgeschüttet: unregelmäßig, schräg, manche verkehrt herum. Teile dürfen sich leicht überdecken, der Rahmen bleibt frei.
+  streue(seiten, z) {
+    const { B, H } = this.s, u = this.form.u, T = this.s.teile, n = T.length;
+    this.verteile(seiten, "mischen", z); const q = this.s.tisch, r = T.map(() => (0.54 + z() * 0.2) * u);
+    // Jedes Teil hält einen eigenen Abstand zum Rand, sonst lägen sie dort in einer Reihe
+    const abstand = T.map(() => [(0.6 + z() * 0.5) * u, (0.58 + z() * 0.45) * u]);
+    for (const t of T) { t.x += (z() - 0.5) * 1.5 * u; t.y += (z() - 0.5) * 1.5 * u; t.w = this.s.drehen ? (z() - 0.5) * Math.PI / 2 : (z() - 0.5) * 0.7; t.v = false; t.z = z(); }
+    // Etwa jedes sechste Teil zeigt die Rückseite
+    for (let k = Math.max(1, Math.round(n / 6)); k;) { const t = T[Math.floor(z() * n)]; if (!t.v) { t.v = true; k--; } }
+    for (let k = 0; k < 90; k++) {
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const a = T[i], b = T[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1e-3, f = r[i] + r[j] - d; if (f > 0) { const m = f * 0.45 / d; a.x -= dx * m; a.y -= dy * m; b.x += dx * m; b.y += dy * m; } }
+      for (let i = 0; i < n; i++) {
+        const t = T[i], [rand, frei] = abstand[i], l = t.x + frei, re = B + frei - t.x, o = t.y + frei, un = H + frei - t.y;
+        if (l > 0 && re > 0 && o > 0 && un > 0) { const m = Math.min(l, re, o, un); if (m === l) t.x = -frei; else if (m === re) t.x = B + frei; else if (m === o) t.y = -frei; else t.y = H + frei; }
+        t.x = Math.max(q.x0 + rand, Math.min(q.x1 - rand, t.x)); t.y = Math.max(q.y0 + rand, Math.min(q.y1 - rand, t.y));
+      }
+    }
+    T.map((_, i) => i).sort((a, b) => T[a].z - T[b].z).forEach((i, k) => { T[i].z = k; });
+  }
+  // Lose Teile ohne Überlappung rund um den Rahmen legen. art: mischen, ordnen oder rand (Randteile nach außen)
+  verteile(seiten, art, z = zufall((this.s.startwert + this.hoch) >>> 0)) {
+    const { B, H } = this.s, F = this.form, T = this.s.teile, platz = 2 * (Math.max(F.cb, F.ch) / 2 + F.ueber) * 1.01, luft = 0.25 * F.u;
+    for (const t of T) t.w = 0;
+    const lose = [...this.gruppen().values()].filter(l => !T[l[0]].fest).map(l => ({ l, k: this.kasten(l), rand: l.some(i => F.teile[i].rand), zufall: z() }));
+    const mx = Math.max(1, Math.floor((B + 2 * luft) / platz)), my = Math.max(1, Math.floor((H + 2 * luft) / platz));
+    // Alle Tischgrößen mit genug Plätzen, die mit den größten Teilen auf dem Bildschirm zuerst
+    const tische = [];
+    for (let li = 0; li < 45; li++) for (let ob = 0; ob < 45; ob++) if ((mx + 2 * li) * (my + 2 * ob) - mx * my >= lose.length) { tische.push([li, ob, Math.min(seiten / (B + 2 * luft + 2 * li * platz), 1 / (H + 2 * luft + 2 * ob * platz)), li + ob]); }
+    tische.sort((a, b) => b[2] - a[2] || a[3] - b[3]);
+    const linien = (n, m, lang) => { const e = []; for (let i = 0; i <= n; i++) e.push(-luft - (n - i) * platz); for (let i = 1; i <= m; i++) e.push(-luft + (lang + 2 * luft) * i / m); for (let i = 1; i <= n; i++) e.push(lang + luft + i * platz); return e; };
+    for (const [li, ob] of tische) {
+      const X = linien(li, mx, B), Y = linien(ob, my, H), nx = X.length - 1, ny = Y.length - 1, voll = new Uint8Array(nx * ny);
+      for (let y = ob; y < ob + my; y++) for (let x = li; x < li + mx; x++) voll[y * nx + x] = 1;
+      const aussen = (x, y) => Math.min(x, y, nx - 1 - x, ny - 1 - y), plaetze = [];
+      for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) if (!voll[y * nx + x]) plaetze.push([x, y]);
+      const nah = plaetze.slice().sort((a, b) => aussen(b[0], b[1]) - aussen(a[0], a[1])), fern = plaetze.slice().sort((a, b) => aussen(a[0], a[1]) - aussen(b[0], b[1]));
+      const folge = lose.slice().sort((a, b) => b.l.length - a.l.length || (art === "rand" ? b.rand - a.rand : 0) || (art === "mischen" || art === "rand" ? a.zufall - b.zufall : a.k.y0 - b.k.y0));
+      const ziel = []; let alle = true;
+      for (const g of folge) {
+        const b = g.k.x1 - g.k.x0, h = g.k.y1 - g.k.y0; let fund = null;
+        for (const [x, y] of art === "rand" && g.rand ? fern : nah) {
+          let ex = x, ey = y; while (ex < nx && X[ex + 1] - X[x] < b - 0.01) ex++; while (ey < ny && Y[ey + 1] - Y[y] < h - 0.01) ey++;
+          if (ex >= nx || ey >= ny) continue;
+          let frei = true; for (let yy = y; yy <= ey && frei; yy++) for (let xx = x; xx <= ex; xx++) if (voll[yy * nx + xx]) { frei = false; break; }
+          if (frei) { fund = [x, y, ex, ey]; break; }
+        }
+        if (!fund) { alle = false; break; }
+        const [x, y, ex, ey] = fund; for (let yy = y; yy <= ey; yy++) for (let xx = x; xx <= ex; xx++) voll[yy * nx + xx] = 1;
+        const wx = X[ex + 1] - X[x] - b, wy = Y[ey + 1] - Y[y] - h;
+        ziel.push([g.l, X[x] + wx / 2 - g.k.x0, Y[y] + wy / 2 - g.k.y0]);
+      }
+      if (!alle) continue;
+      for (const [l, dx, dy] of ziel) this.verschiebe(l, dx, dy);
+      this.s.tisch = { x0: X[0], y0: Y[0], x1: X[nx], y1: Y[ny] };
+      return;
+    }
+  }
+}

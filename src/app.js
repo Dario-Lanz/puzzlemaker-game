@@ -1,0 +1,172 @@
+import { t, VERSION } from "./texte.js";
+import { ANZAHLEN, raster, zerlege, naehtePfad, zeichnePfad } from "./formen.js";
+import { Spiel } from "./spiel.js";
+import { Tisch } from "./tisch.js";
+import * as speicher from "./speicher.js";
+import { einst, setze } from "./speicher.js";
+import { BEISPIELE, beispiel } from "./beispiele.js";
+import * as ton from "./ton.js";
+import { muster } from "./unterlagen.js";
+
+const $ = id => document.getElementById(id);
+const FOTO_MAX = 2400, BILD_MAX = 2000;
+const P = { foto: '<rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.6"/><path d="M8 6l1.4-2.4h5.2L16 6"/>', menue: '<path d="M4 7h16M4 12h16M4 17h16"/>', auge: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', rand: '<rect x="3" y="3" width="18" height="18" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/>', nurRand: '<path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><path d="M8.5 12h7"/>', ordnen: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>', alles: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="2"/>', frage: '<circle cx="12" cy="12" r="9"/><path d="M9.3 9.4a2.8 2.8 0 1 1 3.9 2.6c-.8.4-1.2.9-1.2 1.9M12 17v.1"/>', regler: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>', spaeter: '<path d="M6 4h12v16l-6-4.5L6 20z"/>', weg: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', kreuz: '<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>', weiter: '<path d="M8 5l11 7-11 7z"/>', laden: '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>', zurueck: '<path d="M15 5l-7 7 7 7"/>', undo: '<path d="M8 5L4 9l4 4"/><path d="M4 9h10a5.5 5.5 0 0 1 0 11H9"/>', redo: '<path d="M16 5l4 4-4 4"/><path d="M20 9H10a5.5 5.5 0 0 0 0 11h5"/>', tisch: '<path d="M3 8h18M5 8v11M19 8v11M3 8l3-4h12l3 4"/>' };
+const bild = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
+const leinwand = (b, h) => { const c = document.createElement("canvas"); c.width = Math.round(b); c.height = Math.round(h); return c; };
+
+let jetzt = null, neueFassung = false, spaet = 0, warnung = false, wachhalter = null, foto = null, schnitt = null;
+const tisch = new Tisch($("flaeche"), () => einst, melde);
+tisch.rand = () => { const h = $("hilfen"), u = h && getComputedStyle(h).position === "absolute" ? h.offsetHeight : 0; return [$("leiste").offsetHeight, jetzt?.spiel?.fertig() ? 225 : u]; };
+
+// ---------- Grundlagen ----------
+function zeige(id) { for (const s of ["start", "einrichten", "puzzle"]) $(s).hidden = s !== id; document.body.classList.toggle("spielt", id === "puzzle"); scrollTo(0, 0); wachen(); }
+function aussehen() { const d = einst.licht === "dunkel" || einst.licht === "auto" && matchMedia("(prefers-color-scheme: dark)").matches; Object.assign(document.documentElement.dataset, { licht: d ? "dunkel" : "hell" }); tisch.alt = true; tisch.neu(); document.querySelector("meta[name=theme-color]").content = d ? "#2a2622" : "#fffaf2"; }
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", aussehen);
+let meldeUhr = 0; function sage(text, ms = 3500) { const m = $("meldung"); m.textContent = text; m.hidden = false; clearTimeout(meldeUhr); meldeUhr = setTimeout(() => { m.hidden = true; }, ms); }
+async function wachen() {
+  const soll = einst.wach && jetzt && !$("puzzle").hidden && !document.hidden;
+  try { if (soll && !wachhalter && navigator.wakeLock) { wachhalter = await navigator.wakeLock.request("screen"); wachhalter.addEventListener("release", () => { wachhalter = null; }); } else if (!soll && wachhalter) await wachhalter.release(); } catch { wachhalter = null; }
+}
+function fenster(html, breit = false) { const f = $("fenster"); f.className = breit ? "breit" : ""; f.innerHTML = `<div class="inhalt">${html}</div>`; if (!f.open) f.showModal(); f.scrollTop = 0; }
+const zu = () => { if ($("fenster").open) $("fenster").close(); };
+$("fenster").addEventListener("click", e => { if (e.target === $("fenster")) zu(); });
+const punkt = (a, s, k, info, haupt) => `<button class="punkt${haupt ? " haupt" : ""}" data-a="${a}">${bild(s)}<span><b>${t(k)}</b>${info ? `<small>${t(info)}</small>` : ""}</span></button>`;
+const titel = (k, zurueck) => `<div class="titel">${zurueck ? `<button class="knopf" data-a="${zurueck}">${bild("zurueck")}${t("zurueck")}</button>` : ""}<h2>${t(k)}</h2></div>`;
+const schalter = (k, info, an) => `<button class="schalter" role="switch" aria-checked="${!!an}" data-a="schalte" data-k="${k}"><span><b>${t(k)}</b>${info ? `<small>${t(info)}</small>` : ""}</span><i></i></button>`;
+const auswahl = (k, w) => `<div><b>${t(k)}</b><div class="reihe">${w.map(x => `<button data-a="waehle" data-k="${k}" data-w="${x}" aria-pressed="${einst[k] === x}">${t(x)}</button>`).join("")}</div></div>`;
+
+// ---------- Startbildschirm ----------
+let bildchen = null;
+async function start() {
+  jetzt = null; zeige("start"); let l = []; try { l = await speicher.liste(); } catch { warnung = true; }
+  $("start").innerHTML = `<div class="kopf"><div><h1>${t("name")}</h1><p class="leise">${t("start")}</p></div><button class="knopf" data-a="menue">${bild("menue")}${t("menue")}</button></div>
+    ${neueFassung ? `<button class="knopf" data-a="neuLaden">${bild("laden")}${t("neueVersion")}</button>` : ""}
+    <button class="gross" data-a="foto">${bild("foto")}<span><b>${t("fotoWaehlen")}</b><span>${t("fotoInfo")}</span></span></button>
+    ${l.length ? `<section><h2>${t("angefangen")}</h2><div class="karten">${l.map(e => `<div class="stand"><button class="karte" data-a="oeffne" data-id="${e.id}"><img src="${e.klein}" alt=""><span>${e.fertig ? t("fertigText", e.n) : t("weiter")}</span><span class="leise">${e.fertig ? "" : t("fortschritt", e.gelegt, e.n)}</span></button><button class="weg" data-a="loescheFrage" data-id="${e.id}" aria-label="${t("loeschen")}">${bild("weg")}</button></div>`).join("")}</div></section>` : ""}
+    <section><h2>${t("beispiele")}</h2><div class="karten">${Object.keys(BEISPIELE).map(n => `<button class="karte" data-a="beispiel" data-n="${n}"><img data-b="${n}" alt=""><span>${t(n)}</span><span></span></button>`).join("")}</div></section>
+    <div class="fuss leise"><p>${t("privat")}</p>${navigator.standalone === false ? `<p>${t("installieren")}</p>` : ""}<p>${t("urheber")} · ${t("version", VERSION)}</p></div>`;
+  if (!bildchen) { await new Promise(r => setTimeout(r, 30)); bildchen = {}; for (const n in BEISPIELE) bildchen[n] = beispiel(n, 480).toDataURL("image/jpeg", 0.85); }
+  for (const i of $("start").querySelectorAll("[data-b]")) i.src = bildchen[i.dataset.b];
+}
+async function ladeFoto(datei) {
+  const u = URL.createObjectURL(datei);
+  try {
+    // Das img-Element beachtet die Ausrichtung aus den EXIF-Daten
+    const i = new Image(); i.src = u; await i.decode(); const b = i.naturalWidth, h = i.naturalHeight; if (!b || !h) throw 0;
+    const k = Math.min(1, FOTO_MAX / Math.max(b, h)), l = leinwand(b * k, h * k), c = l.getContext("2d"); c.imageSmoothingQuality = "high"; c.fillStyle = "#fff"; c.fillRect(0, 0, l.width, l.height); c.drawImage(i, 0, 0, l.width, l.height); einrichten(l);
+  } catch { fenster(`<p>${t("fehlerBild")}</p><button class="knopf haupt" data-a="zu">${t("schliessen")}</button>`); } finally { URL.revokeObjectURL(u); }
+}
+$("datei").addEventListener("change", e => { const d = e.target.files[0]; e.target.value = ""; if (d) ladeFoto(d); });
+
+// ---------- Ausschnitt und Teilezahl ----------
+function einrichten(l) {
+  foto = l; const r = l.width / l.height, a = Math.max(r, 1 / r);
+  schnitt = { format: a < 1.15 ? "1:1" : a < 1.42 ? "4:3" : "3:2", hoch: r < 1, teile: 24, drehen: false, z: 1, x: l.width / 2, y: l.height / 2, zeiger: new Map(), startwert: Math.floor(Math.random() * 2 ** 31) };
+  zeige("einrichten"); $("einrichten").innerHTML = '<div id="zuschnitt"><canvas></canvas></div><div id="wahl"></div>'; const c = $("zuschnitt").firstChild;
+  c.addEventListener("pointerdown", e => { e.preventDefault(); c.setPointerCapture(e.pointerId); schnitt.zeiger.set(e.pointerId, [e.clientX, e.clientY]); fasse(); });
+  c.addEventListener("pointermove", e => { if (!schnitt?.zeiger.has(e.pointerId)) return; schnitt.zeiger.set(e.pointerId, [e.clientX, e.clientY]); const m = mitte(), g = schnitt.griff, p = passform(); schnitt.z = grenzeZ(g.ab && m.ab ? g.z * m.ab / g.ab : g.z); const k = p.k0 * schnitt.z; schnitt.x = g.px - (m.x - p.mx) / k; schnitt.y = g.py - (m.y - p.my) / k; maleSchnitt(true); });
+  for (const n of ["pointerup", "pointercancel"]) c.addEventListener(n, e => { if (schnitt?.zeiger.delete(e.pointerId) && schnitt.zeiger.size) fasse(); });
+  c.addEventListener("wheel", e => { e.preventDefault(); schnitt.z = grenzeZ(schnitt.z * Math.exp(-e.deltaY * 0.002)); maleSchnitt(true); }, { passive: false });
+  for (const n of ["touchstart", "touchmove", "gesturestart", "gesturechange"]) c.addEventListener(n, e => e.preventDefault(), { passive: false });
+  new ResizeObserver(() => maleSchnitt()).observe(c); zeichneWahl(); maleSchnitt();
+}
+const grenzeZ = z => Math.max(1, Math.min(5, z));
+const mitte = () => { const l = [...schnitt.zeiger.values()], r = $("zuschnitt").getBoundingClientRect(), x = l.reduce((s, p) => s + p[0], 0) / l.length, y = l.reduce((s, p) => s + p[1], 0) / l.length; return { x: x - r.left, y: y - r.top, ab: l.length > 1 ? Math.hypot(l[0][0] - x, l[0][1] - y) : 0 }; };
+function fasse() { const m = mitte(), p = passform(), k = p.k0 * schnitt.z; schnitt.griff = { z: schnitt.z, ab: m.ab, px: schnitt.x + (m.x - p.mx) / k, py: schnitt.y + (m.y - p.my) / k }; }
+const verhaeltnis = () => { const [a, b] = schnitt.format.split(":").map(Number); return schnitt.hoch ? b / a : a / b; };
+function passform() { const q = $("zuschnitt").getBoundingClientRect(), r = verhaeltnis(), b = Math.min(q.width * 0.9, q.height * 0.9 * r), h = b / r; return { b, h, mx: q.width / 2, my: q.height / 2, k0: Math.max(b / foto.width, h / foto.height), q }; }
+function maleSchnitt(regler) {
+  if (!schnitt || $("einrichten").hidden) return; const c = $("zuschnitt").firstChild, p = passform(), d = Math.min(devicePixelRatio || 1, 2), x = c.getContext("2d"); if (!p.q.width) return;
+  const k = p.k0 * schnitt.z, hb = p.b / k / 2, hh = p.h / k / 2; schnitt.x = Math.max(hb, Math.min(foto.width - hb, schnitt.x)); schnitt.y = Math.max(hh, Math.min(foto.height - hh, schnitt.y));
+  c.width = p.q.width * d; c.height = p.q.height * d; x.scale(d, d); const zeichne = () => x.drawImage(foto, p.mx - schnitt.x * k, p.my - schnitt.y * k, foto.width * k, foto.height * k);
+  x.globalAlpha = 0.28; zeichne(); x.globalAlpha = 1; x.save(); x.beginPath(); x.rect(p.mx - p.b / 2, p.my - p.h / 2, p.b, p.h); x.clip(); zeichne();
+  const f = zerlege({ B: p.b, H: p.h, ...raster(p.b, p.h, schnitt.teile), startwert: schnitt.startwert }); x.translate(p.mx - p.b / 2, p.my - p.h / 2); x.beginPath(); for (const n of f.naehte) naehtePfad(x, n); x.lineWidth = 2.4; x.strokeStyle = "rgba(0,0,0,.3)"; x.stroke(); x.lineWidth = 1; x.strokeStyle = "rgba(255,255,255,.75)"; x.stroke(); x.restore(); x.lineWidth = 2; x.strokeStyle = "#fff"; x.strokeRect(p.mx - p.b / 2, p.my - p.h / 2, p.b, p.h);
+  if (regler && $("zoom")) $("zoom").value = schnitt.z;
+}
+function zeichneWahl() {
+  const s = schnitt, r = verhaeltnis(), d = (a, k, w, an, text) => `<button data-a="${a}" data-k="${k}" data-w="${w}" aria-pressed="${an}">${text}</button>`;
+  $("wahl").innerHTML = `<div><button class="knopf" data-a="start">${bild("zurueck")}${t("zurueck")}</button></div>
+    <div><h2>${t("ausschnitt")}</h2><div class="reihe">${["4:3", "3:2", "1:1"].map(f => d("schnitt", "format", f, s.format === f, f)).join("")}${s.format === "1:1" ? "" : ["quer", "hoch"].map(f => d("schnitt", "hoch", f, s.hoch === (f === "hoch"), t(f))).join("")}</div><label for="zoom" class="leise">${t("groesse")}</label><input id="zoom" type="range" min="1" max="5" step="0.01" value="${s.z}" aria-label="${t("groesse")}"></div>
+    <div><h2>${t("teile")}</h2><div class="reihe drei">${ANZAHLEN.map(n => d("schnitt", "teile", n, s.teile === n, raster(1000 * r, 1000, n).anzahl)).join("")}</div></div>
+    <button class="schalter" role="switch" aria-checked="${s.drehen}" data-a="schnitt" data-k="drehen"><span><b>${t("drehen")}</b><small>${t("drehenInfo")}</small></span><i></i></button>
+    <button class="knopf haupt" data-a="generiere">${t("generieren")}</button>`;
+  $("zoom").addEventListener("input", e => { s.z = +e.target.value; maleSchnitt(); });
+}
+
+// ---------- Puzzle ----------
+function leiste() {
+  const b = (a, s, k, an) => `<button data-a="${a}"${an === undefined ? "" : ` aria-pressed="${an}"`}>${bild(s)}${t(k)}</button>`, f = jetzt?.spiel.fertig();
+  $("leiste").innerHTML = `${b("menue", "menue", "menue")}${f ? "" : b("schrittZurueck", "undo", "schrittZurueck") + b("schrittVor", "redo", "schrittVor")}<div id="stand"></div>${f ? "" : `<div id="hilfen">${b("vorschau", "auge", "vorschau", tisch.vorschau)}${jetzt.spiel.randFertig() ? "" : b("rand", "rand", "rand") + b("nurRand", "nurRand", "nurRand", tisch.nurRand)}${b("ordnen", "ordnen", "aufraeumen")}${b("alles", "alles", "alles")}</div>`}`; zaehle(); schritte();
+}
+function schritte() { const a = $("leiste").querySelector("[data-a=schrittZurueck]"), v = $("leiste").querySelector("[data-a=schrittVor]"); if (a) { a.disabled = !tisch.zurueckListe?.length; v.disabled = !tisch.vorListe?.length; } }
+function zaehle() { if ($("stand") && jetzt) $("stand").textContent = t("fortschritt", jetzt.spiel.gelegt(), jetzt.spiel.n); }
+async function generiere() {
+  const p = passform(), k = p.k0 * schnitt.z, b = p.b / k, h = p.h / k, f = Math.min(BILD_MAX, Math.max(1200, Math.max(b, h))) / Math.max(b, h), l = leinwand(b * f, h * f), c = l.getContext("2d");
+  c.imageSmoothingQuality = "high"; c.drawImage(foto, schnitt.x - b / 2, schnitt.y - h / 2, b, h, 0, 0, l.width, l.height);
+  const s = schnitt; foto = schnitt = null; const id = `${Date.now()}-${s.startwert}`; jetzt = { id, spiel: null }; zeige("puzzle"); $("puzzle").classList.add("film"); $("geschafft").hidden = true;
+  $("leiste").innerHTML = `<button>${bild("menue")}${t("menue")}</button><div id="hilfen"><button>${bild("ordnen")}${t("rand")}</button></div>`; tisch.groesse();
+  const spiel = new Spiel({ B: l.width, H: l.height, ...raster(l.width, l.height, s.teile), startwert: s.startwert, drehen: s.drehen, seiten: tisch.seiten });
+  const kl = leinwand(400, 400 * l.height / l.width), kc = kl.getContext("2d"); kc.imageSmoothingQuality = "high"; kc.drawImage(l, 0, 0, kl.width, kl.height);
+  jetzt = { id, spiel, klein: kl.toDataURL("image/jpeg", 0.8) }; tisch.oeffne(spiel, l); leiste();
+  tisch.zerschneide(() => { $("puzzle").classList.remove("film"); leiste(); if (!einst.erklaert) { setze("erklaert", true); anleitung(); } });
+  const blob = await new Promise(r => l.toBlob(r, "image/jpeg", 0.93));
+  try { await speicher.neu(eintrag(jetzt.id === id ? jetzt : { id, spiel, klein: kl.toDataURL() }), await blob.arrayBuffer(), "image/jpeg"); if (jetzt?.id === id) jetzt.da = true; navigator.storage?.persist?.().catch(() => {}); } catch { fehlerSpeicher(); }
+}
+const eintrag = j => ({ id: j.id, zeit: Date.now(), klein: j.klein, n: j.spiel.n, gelegt: j.spiel.gelegt(), fertig: j.spiel.fertig(), stand: j.spiel.s });
+function fehlerSpeicher() { if (!warnung) { warnung = true; sage(t("fehlerSpeicher"), 8000); } }
+async function sichere() { clearTimeout(spaet); spaet = 0; if (!jetzt?.da) return; try { await speicher.sichere(eintrag(jetzt)); } catch { fehlerSpeicher(); } }
+async function oeffne(id) {
+  const e = (await speicher.liste()).find(x => x.id === id), b = e && await speicher.holeBild(id); if (!b) return start();
+  const u = URL.createObjectURL(b), i = new Image(); i.src = u; await i.decode(); const l = leinwand(e.stand.B, e.stand.H); l.getContext("2d").drawImage(i, 0, 0, l.width, l.height); URL.revokeObjectURL(u);
+  const spiel = new Spiel(e.stand); jetzt = { id, spiel, klein: e.klein, da: true }; zeige("puzzle"); $("puzzle").classList.remove("film"); $("geschafft").hidden = true; leiste(); tisch.oeffne(spiel, l); if (spiel.fertig()) { tisch.v = tisch.rahmenSicht(); geschafft(); }
+}
+function geschafft() {
+  tisch.vorschau = false; tisch.nurRand = false; leiste(); const g = $("geschafft"); g.hidden = false;
+  g.innerHTML = `<h2>${t("geschafft")}</h2><p>${t("geschafftInfo", jetzt.spiel.n)}</p><div><button class="knopf" data-a="fugen">${t(tisch.ohneFugen ? "mitFugen" : "ohneFugen")}</button><button class="knopf haupt" data-a="start">${t("neu")}</button></div>`;
+}
+function melde(art) {
+  if (art === "greifen") ton.wecke();
+  else if (art === "klick") { if (einst.ton) ton.klick(); }
+  else if (art === "stand") { zaehle(); if (jetzt?.spiel.randFertig() && $("leiste").querySelector("[data-a=rand]")) leiste(); clearTimeout(spaet); spaet = setTimeout(sichere, 250); }
+  else if (art === "schritte") { if (jetzt?.spiel && !$("leiste").querySelector("[data-a=rand]") !== jetzt.spiel.randFertig()) leiste(); schritte(); }
+  else if (art === "rand") { leiste(); sage(t("randFertig")); }
+  else if (art === "fertig") { geschafft(); sichere(); }
+}
+
+// ---------- Menü und Anleitung ----------
+const menue = () => fenster(titel("menue") + (jetzt ? punkt("zu", "weiter", "weiter", "", true) : "") + punkt("anleitung", "frage", "anleitung") + punkt("unterlage", "tisch", "unterlage", "unterlageInfo") + punkt("einstellungen", "regler", "einstellungen") + (jetzt ? punkt("start", "spaeter", "spaeter", "spaeterInfo") + punkt("abbrechen", "kreuz", "abbrechen", "abbrechenInfo") : `<button class="knopf" data-a="zu">${t("schliessen")}</button>`));
+const einstellungen = () => { const y = $("fenster").scrollTop; fenster(titel("einstellungen", "menue") + schalter("ton", "", einst.ton) + schalter("umrisse", "umrisseInfo", einst.umrisse) + schalter("wach", "", einst.wach) + auswahl("naehe", ["genau", "normal", "leicht"]) + auswahl("licht", ["auto", "hell", "dunkel"])); $("fenster").scrollTop = y; };
+const unterlagen = () => { const m = muster(); fenster(titel("unterlage", "menue") + `<div class="unterlagen">${Object.keys(m).map(n => `<button data-a="unterlageWahl" data-w="${n}" aria-pressed="${einst.unterlage === n}"><img src="${m[n]}" alt="">${t(n)}</button>`).join("")}</div><button class="knopf haupt" data-a="zu">${t("schliessen")}</button>`); };
+let steinPfad = "";
+function stein() { if (!steinPfad) { const f = zerlege({ B: 156, H: 156, spalten: 3, zeilen: 3, startwert: 4 }).teile[4]; let d = ""; zeichnePfad({ moveTo: (x, y) => { d += `M${x} ${y}`; }, bezierCurveTo: (...a) => { d += `C${a.map(x => x.toFixed(1)).join(" ")}`; } }, f.seiten, f.hx - 100, f.hy - 60); steinPfad = d + "z"; } return `<path class="stein" d="${steinPfad}"/>`; }
+function anleitung() {
+  const fi = (x, y) => `<circle class="finger" cx="${x}" cy="${y}" r="11"/>`, g = (s, a) => `<div class="geste"><svg viewBox="0 0 200 120" aria-hidden="true">${s}</svg><b>${t(a)}</b><p class="leise">${t(a + "t")}</p></div>`;
+  fenster(titel("anleitung") + `<div class="gesten">${g(`<path class="bogen" d="M50 108H150"/><g class="g1">${stein()}${fi(104, 66)}</g>`, "a1")}${g(`<g class="pappe g4b">${stein()}</g><g class="g4">${stein()}</g>${fi(100, 60)}<circle class="bogen" cx="100" cy="60" r="19"/>`, "a5")}${jetzt && !jetzt.spiel.s.drehen ? "" : g(`<path class="bogen" d="M100 8A52 52 0 0 1 152 60"/><g class="g2">${stein()}${fi(72, 60)}${fi(128, 60)}</g>`, "a2")}${g(`<rect class="blass" x="46" y="20" width="108" height="80" rx="8"/><g class="g3">${fi(100, 24)}${fi(66, 82)}${fi(134, 82)}</g>`, "a3")}${jetzt && jetzt.spiel.s.drehen ? "" : g(`<rect class="blass" x="40" y="14" width="120" height="92" rx="8"/><g class="stein"><rect x="52" y="26" width="26" height="26" rx="5"/><rect x="87" y="26" width="26" height="26" rx="5"/><rect x="122" y="26" width="26" height="26" rx="5"/><rect x="52" y="66" width="26" height="26" rx="5"/><rect x="87" y="66" width="26" height="26" rx="5"/><rect x="122" y="66" width="26" height="26" rx="5"/></g>`, "a4")}</div>${matchMedia("(any-pointer: fine)").matches ? `<p class="leise">${t("maus")}</p>` : ""}<button class="knopf haupt" data-a="zu">${t(jetzt ? "los" : "schliessen")}</button>`, true);
+}
+const frage = (k, info, ja, id = "") => fenster(titel(k) + `<p>${t(info)}</p><div class="paar"><button class="knopf" data-a="zu">${t("nein")}</button><button class="knopf haupt" data-a="${ja}" data-id="${id}">${t(ja === "abbrechenJa" ? "abbrechenJa" : "loeschen")}</button></div>`);
+async function verlasse(loeschen) { zu(); const id = jetzt?.id, da = jetzt?.da; if (loeschen) { clearTimeout(spaet); jetzt = null; if (id) await speicher.loesche(id).catch(() => {}); } else if (da) await sichere(); tisch.schliesse(); await start(); }
+
+const TUN = {
+  menue, einstellungen, anleitung, zu,
+  foto: () => $("datei").click(), beispiel: e => einrichten(beispiel(e.n)), start: () => { foto = schnitt = null; return verlasse(false); }, oeffne: e => oeffne(e.id),
+  loescheFrage: e => frage("loeschenFrage", "loeschenInfo", "loesche", e.id), loesche: async e => { zu(); await speicher.loesche(e.id); start(); },
+  abbrechen: () => frage("abbrechenFrage", "abbrechenWarnung", "abbrechenJa"), abbrechenJa: () => verlasse(true),
+  schnitt: e => { if (e.k === "drehen") schnitt.drehen = !schnitt.drehen; else if (e.k === "hoch") schnitt.hoch = e.w === "hoch"; else schnitt[e.k] = e.k === "teile" ? +e.w : e.w; zeichneWahl(); maleSchnitt(true); },
+  generiere, schalte: e => { setze(e.k, !einst[e.k]); if (e.k === "wach") wachen(); if (e.k === "ton" && einst.ton) { ton.wecke(); setTimeout(ton.klick, 60); } tisch.alt = true; tisch.neu(); einstellungen(); }, waehle: e => { setze(e.k, e.w); aussehen(); einstellungen(); },
+  unterlage: unterlagen, unterlageWahl: e => { setze("unterlage", e.w); tisch.alt = true; tisch.neu(); for (const b of $("fenster").querySelectorAll("[data-w]")) b.setAttribute("aria-pressed", b.dataset.w === e.w); }, schrittZurueck: () => tisch.schrittZurueck(), schrittVor: () => tisch.schrittVor(),
+  vorschau: () => { tisch.vorschau = !tisch.vorschau; tisch.alt = true; tisch.neu(); leiste(); }, rand: () => tisch.ordne("rand"), ordnen: () => tisch.ordne("ordnen"), nurRand: () => { tisch.setzeNurRand(!tisch.nurRand); leiste(); }, alles: () => tisch.einpassen(),
+  fugen: () => { tisch.ohneFugen = !tisch.ohneFugen; tisch.neu(); geschafft(); }, neuLaden: () => location.reload(),
+};
+document.addEventListener("click", e => { const k = e.target.closest("[data-a]"); if (k) TUN[k.dataset.a]?.(k.dataset); });
+document.addEventListener("keydown", e => { if ($("puzzle").hidden || $("fenster").open || !tisch.spiel || tisch.film) return; if (e.key === "+") tisch.zoome(1.25); else if (e.key === "-") tisch.zoome(0.8); else if (e.key === "0") tisch.einpassen(); else if (e.key === "Escape") menue(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) sichere(); else { wachen(); tisch.alt = true; tisch.neu(); } });
+addEventListener("pagehide", sichere);
+
+// ---------- App ohne Internet ----------
+if ("serviceWorker" in navigator && document.querySelector("meta[name=fassung]")) {
+  const s = navigator.serviceWorker; let lief = !!s.controller, zuletzt = Date.now();
+  s.addEventListener("controllerchange", () => { if (lief) { neueFassung = true; if (!$("start").hidden) start(); } lief = true; });
+  s.register("sw.js").then(r => document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - zuletzt > 36e5) { zuletzt = Date.now(); r.update().catch(() => {}); } })).catch(() => {});
+}
+aussehen(); start();
+if (new URLSearchParams(location.search).has("test")) window.TEST = { tisch, jetzt: () => jetzt, einst };

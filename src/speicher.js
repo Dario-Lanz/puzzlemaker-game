@@ -1,0 +1,19 @@
+// Spielstände und Bilder nur auf diesem Gerät: IndexedDB für Puzzles, localStorage für Einstellungen
+let offen = null;
+const db = () => offen ||= new Promise((ja, nein) => {
+  const a = indexedDB.open("puzzlemaker", 1);
+  a.onupgradeneeded = () => { a.result.createObjectStore("stand", { keyPath: "id" }); a.result.createObjectStore("bild", { keyPath: "id" }); };
+  a.onsuccess = () => { a.result.onclose = () => { offen = null; }; ja(a.result); }; a.onerror = () => { offen = null; nein(a.error); };
+});
+const tu = async (lager, art, f) => { const d = await db(); return new Promise((ja, nein) => { const v = d.transaction(lager, art), r = f(...lager.map(n => v.objectStore(n))); v.oncomplete = () => ja(r?.result); v.onerror = v.onabort = () => nein(v.error); }); };
+
+export const liste = async () => (await tu(["stand"], "readonly", s => s.getAll())).sort((a, b) => b.zeit - a.zeit);
+export const holeBild = async id => { const b = await tu(["bild"], "readonly", s => s.get(id)); return b && new Blob([b.daten], { type: b.art }); };
+export const neu = (eintrag, daten, art) => tu(["stand", "bild"], "readwrite", (s, b) => { s.put(eintrag); b.put({ id: eintrag.id, daten, art }); });
+export const sichere = eintrag => tu(["stand"], "readwrite", s => { s.put(eintrag); });
+export const loesche = id => tu(["stand", "bild"], "readwrite", (s, b) => { s.delete(id); b.delete(id); });
+
+const VORGABE = { ton: true, naehe: "normal", umrisse: false, licht: "auto", unterlage: "holz", wach: true, erklaert: false };
+export const einst = { ...VORGABE };
+try { Object.assign(einst, JSON.parse(localStorage.getItem("puzzlemaker.einst") || "{}")); } catch {}
+export function setze(k, w) { einst[k] = w; try { localStorage.setItem("puzzlemaker.einst", JSON.stringify(einst)); } catch {} }

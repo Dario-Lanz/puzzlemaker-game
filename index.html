@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="fassung" content="6a87b89d7275">
+<title>Puzzle Maker</title>
+<meta name="description" content="Eigenes Foto in ein Puzzle verwandeln. Ohne Uhr, ohne Werbung, das Foto bleibt auf dem Gerät.">
+<meta name="theme-color" content="#e9dfcf">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Puzzle Maker">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/symbol-192.png">
+<link rel="apple-touch-icon" href="assets/symbol-180.png">
+<link rel="stylesheet" href="src/stil.css">
+</head>
+<body>
+<main id="start" class="schirm"></main>
+<main id="einrichten" class="schirm" hidden></main>
+<main id="puzzle" class="schirm" hidden>
+  <header id="leiste"></header>
+  <canvas id="flaeche" aria-label="Spielfläche"></canvas>
+  <p id="meldung" role="status" hidden></p>
+  <section id="geschafft" hidden></section>
+</main>
+<dialog id="fenster"></dialog>
+<input id="datei" type="file" accept="image/*" hidden>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>

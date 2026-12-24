@@ -1,0 +1,5 @@
+// Hält die App für den Start ohne Internet bereit. Fassung und Dateiliste trägt werkzeuge/bau.mjs ein.
+const LAGER = "puzzlemaker-6a87b89d7275", DATEIEN = ["./","manifest.webmanifest","src/app.js","src/beispiele.js","src/formen.js","src/speicher.js","src/spiel.js","src/stil.css","src/texte.js","src/tisch.js","src/ton.js","src/unterlagen.js","assets/symbol-180.png","assets/symbol-192.png","assets/symbol-512.png"];
+addEventListener("install", e => e.waitUntil(caches.open(LAGER).then(c => c.addAll(DATEIEN.map(d => new Request(d, { cache: "reload" })))).then(() => skipWaiting())));
+addEventListener("activate", e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(n => n.startsWith("puzzlemaker-") && n !== LAGER).map(n => caches.delete(n)))).then(() => clients.claim())));
+addEventListener("fetch", e => { if (e.request.method === "GET" && new URL(e.request.url).origin === location.origin) e.respondWith(caches.open(LAGER).then(c => c.match(e.request, { ignoreSearch: true })).then(r => r || fetch(e.request))); });
