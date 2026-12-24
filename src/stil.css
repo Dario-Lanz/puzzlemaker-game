@@ -81,3 +81,18 @@ dialog { border: 0; padding: 0; border-radius: 26px; background: var(--flaeche);
 @media (max-width: 760px) { #wahl .haupt { position: sticky; bottom: 0; flex: none; box-shadow: 0 0 0 8px var(--grund); } #wahl > * { flex: none; } }
 @media (min-width: 761px) and (orientation: portrait) { #wahl { padding-left: 60px; padding-right: 60px; } .reihe.drei { grid-template-columns: repeat(6, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .g1, .g2, .g3, .g4, .g4b, #geschafft { animation: none; } .g4b { display: none; } .g1 { transform: none; } .schalter i, .schalter i::after { transition: none; } }
+
+/* Vorlage: Originalbild als Karte, frei verschiebbar */
+#vorlage { position: absolute; z-index: 1; padding: 7px; border-radius: 10px; background: #fffdf8; box-shadow: 0 8px 26px rgb(0 0 0 / .42); touch-action: none; cursor: grab; }
+#vorlage canvas { display: block; width: 100%; height: 100%; border-radius: 5px; pointer-events: none; }
+#vorlageZu { position: absolute; right: -14px; top: -14px; width: 46px; height: 46px; padding: 0; border: 3px solid #fffdf8; border-radius: 50%; background: #2d261e; color: #fff; display: grid; place-items: center; } #vorlageZu svg { width: 20px; height: 20px; }
+#vorlageEcke { position: absolute; right: -12px; bottom: -12px; width: 48px; height: 48px; cursor: nwse-resize; touch-action: none; } #vorlageEcke::after { content: ""; position: absolute; right: 16px; bottom: 16px; width: 15px; height: 15px; border: solid #a8472a; border-width: 0 5px 5px 0; border-radius: 0 0 6px 0; }
+#puzzle.film #vorlage { display: none; }
+@media (max-width: 1000px) { #leiste button { min-width: 62px; padding: 5px 4px; font-size: 13px; } #leiste { gap: 2px; } #hilfen { gap: 2px; } }
+@media (max-width: 760px) { #leiste > button { min-width: 58px; } #hilfen button { min-width: 0; font-size: 12px; } }
+
+#eigene { min-width: 0; width: 100%; min-height: 48px; padding: 6px 4px; border: 1px solid var(--linie); border-radius: 12px; background: var(--flaeche); color: var(--text); font: inherit; font-size: 20px; font-weight: 600; text-align: center; appearance: textfield; -moz-appearance: textfield; } #eigene::-webkit-inner-spin-button { display: none; } #eigene::placeholder { color: var(--leise); font-size: 17px; opacity: 1; } #eigene.an { background: var(--akzent); color: var(--auf); border-color: transparent; }
+#teileInfo { margin: 8px 0 0; font-size: 15px; } .reihe.drei button { min-height: 48px; font-size: 20px; }
+#wahl .haupt { position: sticky; bottom: 0; flex: none; box-shadow: 0 0 0 8px var(--grund); } #wahl > * { flex: none; }
+.gesten ~ .haupt { position: sticky; bottom: 0; box-shadow: 0 0 0 10px var(--flaeche); } .gesten .geste:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (min-width: 761px) { .geste svg { height: 84px; } .geste { padding: 8px 14px 12px; } }

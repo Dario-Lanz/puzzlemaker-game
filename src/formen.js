@@ -10,14 +10,15 @@ export function zufall(start) {
   };
 }
 
-export const ANZAHLEN = [12, 24, 48, 100, 150, 200];
+export const ANZAHLEN = [12, 24, 48, 100, 200, 300, 500, 750, 1000, 1500, 2000];
+export const KLEINST = 6, GROESST = 2000;
 
 // Spalten und Zeilen zur Wunschzahl. Passt die Zahl nicht zu annähernd quadratischen Teilen, gilt die nächste passende.
 export function raster(breite, hoehe, wunsch) {
   let best = null;
-  for (let s = 2; s <= 40; s++) for (let z = 2; z <= 40; z++) {
+  for (let s = 2; s <= 70; s++) for (let z = 2; z <= 70; z++) {
     const n = s * z, schief = Math.abs(Math.log(breite / s / (hoehe / z)));
-    if (Math.abs(n - wunsch) > wunsch * 0.1) continue;
+    if (Math.abs(n - wunsch) > Math.max(2, wunsch * 0.1)) continue;
     const wert = n === wunsch && schief < 0.301 ? schief / 100 : 1 + 4 * Math.abs(n - wunsch) / wunsch + schief;
     if (!best || wert < best.wert) best = { spalten: s, zeilen: z, anzahl: n, wert };
   }

@@ -1,5 +1,5 @@
 import { t, VERSION } from "./texte.js";
-import { ANZAHLEN, raster, zerlege, naehtePfad, zeichnePfad } from "./formen.js";
+import { ANZAHLEN, KLEINST, GROESST, raster, zerlege, naehtePfad, zeichnePfad } from "./formen.js";
 import { Spiel } from "./spiel.js";
 import { Tisch } from "./tisch.js";
 import * as speicher from "./speicher.js";
@@ -9,8 +9,8 @@ import * as ton from "./ton.js";
 import { muster } from "./unterlagen.js";
 
 const $ = id => document.getElementById(id);
-const FOTO_MAX = 2400, BILD_MAX = 2000;
-const P = { foto: '<rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.6"/><path d="M8 6l1.4-2.4h5.2L16 6"/>', menue: '<path d="M4 7h16M4 12h16M4 17h16"/>', auge: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', rand: '<rect x="3" y="3" width="18" height="18" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/>', nurRand: '<path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><path d="M8.5 12h7"/>', ordnen: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>', alles: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="2"/>', frage: '<circle cx="12" cy="12" r="9"/><path d="M9.3 9.4a2.8 2.8 0 1 1 3.9 2.6c-.8.4-1.2.9-1.2 1.9M12 17v.1"/>', regler: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>', spaeter: '<path d="M6 4h12v16l-6-4.5L6 20z"/>', weg: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', kreuz: '<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>', weiter: '<path d="M8 5l11 7-11 7z"/>', laden: '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>', zurueck: '<path d="M15 5l-7 7 7 7"/>', undo: '<path d="M8 5L4 9l4 4"/><path d="M4 9h10a5.5 5.5 0 0 1 0 11H9"/>', redo: '<path d="M16 5l4 4-4 4"/><path d="M20 9H10a5.5 5.5 0 0 0 0 11h5"/>', tisch: '<path d="M3 8h18M5 8v11M19 8v11M3 8l3-4h12l3 4"/>' };
+const FOTO_MAX = 2400, BILD_MAX = 2400;
+const P = { foto: '<rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.6"/><path d="M8 6l1.4-2.4h5.2L16 6"/>', menue: '<path d="M4 7h16M4 12h16M4 17h16"/>', auge: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', rand: '<rect x="3" y="3" width="18" height="18" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/>', nurRand: '<path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><path d="M8.5 12h7"/>', ordnen: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>', alles: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="2"/>', frage: '<circle cx="12" cy="12" r="9"/><path d="M9.3 9.4a2.8 2.8 0 1 1 3.9 2.6c-.8.4-1.2.9-1.2 1.9M12 17v.1"/>', regler: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>', spaeter: '<path d="M6 4h12v16l-6-4.5L6 20z"/>', weg: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', kreuz: '<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>', weiter: '<path d="M8 5l11 7-11 7z"/>', laden: '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>', zurueck: '<path d="M15 5l-7 7 7 7"/>', bild: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M4 18l5.5-5 3.5 3 3-2.5 4.5 4"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', undo: '<path d="M8 5L4 9l4 4"/><path d="M4 9h10a5.5 5.5 0 0 1 0 11H9"/>', redo: '<path d="M16 5l4 4-4 4"/><path d="M20 9H10a5.5 5.5 0 0 0 0 11h5"/>', tisch: '<path d="M3 8h18M5 8v11M19 8v11M3 8l3-4h12l3 4"/>' };
 const bild = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
 const leinwand = (b, h) => { const c = document.createElement("canvas"); c.width = Math.round(b); c.height = Math.round(h); return c; };
 
@@ -80,28 +80,63 @@ function maleSchnitt(regler) {
   const k = p.k0 * schnitt.z, hb = p.b / k / 2, hh = p.h / k / 2; schnitt.x = Math.max(hb, Math.min(foto.width - hb, schnitt.x)); schnitt.y = Math.max(hh, Math.min(foto.height - hh, schnitt.y));
   c.width = p.q.width * d; c.height = p.q.height * d; x.scale(d, d); const zeichne = () => x.drawImage(foto, p.mx - schnitt.x * k, p.my - schnitt.y * k, foto.width * k, foto.height * k);
   x.globalAlpha = 0.28; zeichne(); x.globalAlpha = 1; x.save(); x.beginPath(); x.rect(p.mx - p.b / 2, p.my - p.h / 2, p.b, p.h); x.clip(); zeichne();
-  const f = zerlege({ B: p.b, H: p.h, ...raster(p.b, p.h, schnitt.teile), startwert: schnitt.startwert }); x.translate(p.mx - p.b / 2, p.my - p.h / 2); x.beginPath(); for (const n of f.naehte) naehtePfad(x, n); x.lineWidth = 2.4; x.strokeStyle = "rgba(0,0,0,.3)"; x.stroke(); x.lineWidth = 1; x.strokeStyle = "rgba(255,255,255,.75)"; x.stroke(); x.restore(); x.lineWidth = 2; x.strokeStyle = "#fff"; x.strokeRect(p.mx - p.b / 2, p.my - p.h / 2, p.b, p.h);
+  const art = [p.b, p.h, schnitt.teile].join(); if (schnitt.art !== art) { schnitt.art = art; const f = schnitt.form = zerlege({ B: p.b, H: p.h, ...raster(p.b, p.h, schnitt.teile), startwert: schnitt.startwert }); schnitt.linien = new Path2D(); for (const n of f.naehte) naehtePfad(schnitt.linien, n); }
+  const fein = Math.min(1, schnitt.form.u / 22); x.translate(p.mx - p.b / 2, p.my - p.h / 2); x.lineWidth = 2.4 * fein; x.strokeStyle = "rgba(0,0,0,.3)"; x.stroke(schnitt.linien); x.lineWidth = fein; x.strokeStyle = "rgba(255,255,255,.75)"; x.stroke(schnitt.linien); x.restore(); x.lineWidth = 2; x.strokeStyle = "#fff"; x.strokeRect(p.mx - p.b / 2, p.my - p.h / 2, p.b, p.h);
   if (regler && $("zoom")) $("zoom").value = schnitt.z;
 }
 function zeichneWahl() {
   const s = schnitt, r = verhaeltnis(), d = (a, k, w, an, text) => `<button data-a="${a}" data-k="${k}" data-w="${w}" aria-pressed="${an}">${text}</button>`;
   $("wahl").innerHTML = `<div><button class="knopf" data-a="start">${bild("zurueck")}${t("zurueck")}</button></div>
     <div><h2>${t("ausschnitt")}</h2><div class="reihe">${["4:3", "3:2", "1:1"].map(f => d("schnitt", "format", f, s.format === f, f)).join("")}${s.format === "1:1" ? "" : ["quer", "hoch"].map(f => d("schnitt", "hoch", f, s.hoch === (f === "hoch"), t(f))).join("")}</div><label for="zoom" class="leise">${t("groesse")}</label><input id="zoom" type="range" min="1" max="5" step="0.01" value="${s.z}" aria-label="${t("groesse")}"></div>
-    <div><h2>${t("teile")}</h2><div class="reihe drei">${ANZAHLEN.map(n => d("schnitt", "teile", n, s.teile === n, raster(1000 * r, 1000, n).anzahl)).join("")}</div></div>
+    <div><h2>${t("teile")}</h2><div class="reihe drei">${ANZAHLEN.map(n => d("schnitt", "teile", n, s.teile === n, raster(1000 * r, 1000, n).anzahl)).join("")}<input id="eigene" type="number" inputmode="numeric" min="${KLEINST}" max="${GROESST}" placeholder="${t("eigene")}" aria-label="${t("eigeneInfo", KLEINST, GROESST)}" value="${ANZAHLEN.includes(s.teile) ? "" : s.teile}"></div><p id="teileInfo" class="leise"></p></div>
     <button class="schalter" role="switch" aria-checked="${s.drehen}" data-a="schnitt" data-k="drehen"><span><b>${t("drehen")}</b><small>${t("drehenInfo")}</small></span><i></i></button>
     <button class="knopf haupt" data-a="generiere">${t("generieren")}</button>`;
   $("zoom").addEventListener("input", e => { s.z = +e.target.value; maleSchnitt(); });
+  // Beim Tippen nicht neu aufbauen, sonst ginge die Tastatur zu
+  $("eigene").addEventListener("input", e => { const n = Math.round(+e.target.value); if (!n) return; s.teile = Math.max(KLEINST, Math.min(GROESST, n)); for (const b of $("wahl").querySelectorAll("[data-k=teile]")) b.setAttribute("aria-pressed", +b.dataset.w === s.teile); teileInfo(); maleSchnitt(); });
+  $("eigene").addEventListener("change", e => { if (e.target.value) e.target.value = s.teile; });
+  $("eigene").addEventListener("keydown", e => { if (e.key === "Enter") e.target.blur(); });
+  teileInfo();
+}
+function teileInfo() {
+  const n = schnitt.teile, r = raster(1000 * verhaeltnis(), 1000, n).anzahl, eigen = !ANZAHLEN.includes(n); $("eigene").classList.toggle("an", eigen);
+  $("teileInfo").textContent = [eigen ? t("teileGenau", r) : "", r >= 500 ? t("teileViele") : ""].filter(Boolean).join(" ") || t("eigeneInfo", KLEINST, GROESST);
 }
 
 // ---------- Puzzle ----------
 function leiste() {
   const b = (a, s, k, an) => `<button data-a="${a}"${an === undefined ? "" : ` aria-pressed="${an}"`}>${bild(s)}${t(k)}</button>`, f = jetzt?.spiel.fertig();
-  $("leiste").innerHTML = `${b("menue", "menue", "menue")}${f ? "" : b("schrittZurueck", "undo", "schrittZurueck") + b("schrittVor", "redo", "schrittVor")}<div id="stand"></div>${f ? "" : `<div id="hilfen">${b("vorschau", "auge", "vorschau", tisch.vorschau)}${jetzt.spiel.randFertig() ? "" : b("rand", "rand", "rand") + b("nurRand", "nurRand", "nurRand", tisch.nurRand)}${b("ordnen", "ordnen", "aufraeumen")}${b("alles", "alles", "alles")}</div>`}`; zaehle(); schritte();
+  $("leiste").innerHTML = `${b("menue", "menue", "menue")}${f ? "" : b("schrittZurueck", "undo", "schrittZurueck") + b("schrittVor", "redo", "schrittVor")}<div id="stand"></div>${f ? "" : `<div id="hilfen">${b("vorlage", "bild", "vorlage", einst.vorlage.an)}${b("vorschau", "auge", "vorschau", tisch.vorschau)}${jetzt.spiel.randFertig() ? "" : b("rand", "rand", "rand") + b("nurRand", "nurRand", "nurRand", tisch.nurRand)}${b("ordnen", "ordnen", "aufraeumen")}${b("alles", "alles", "alles")}</div>`}`; zaehle(); schritte(); vorlage();
+}
+// ---------- Vorlage: Originalbild zum Verschieben ----------
+// Lage als Anteil des Bildschirms gemerkt, damit sie nach dem Drehen des Geräts noch passt
+function vorlage() {
+  const k = $("vorlage"), an = einst.vorlage.an && jetzt?.spiel && tisch.bild && !jetzt.spiel.fertig(); k.hidden = !an; if (!an) return;
+  const l = k.firstChild, q = tisch.bild, b0 = $("puzzle").clientWidth, h0 = $("puzzle").clientHeight, r = q.width / q.height, v = einst.vorlage;
+  if (k.bild !== q) { k.bild = q; const f = Math.min(1, 1100 / Math.max(q.width, q.height)); l.width = q.width * f; l.height = q.height * f; const c = l.getContext("2d"); c.imageSmoothingQuality = "high"; c.drawImage(q, 0, 0, l.width, l.height); $("vorlageZu").innerHTML = bild("x"); $("vorlageZu").setAttribute("aria-label", t("vorlageZu")); $("vorlageZu").dataset.a = "vorlage"; }
+  if (!v.b) { const s = jetzt.spiel.s; v.b = Math.max(0.16, s.B * tisch.v.k * 0.62 / b0); v.x = (tisch.v.x + s.B / 2 * tisch.v.k) / b0; v.y = (tisch.v.y + s.H / 2 * tisch.v.k) / h0; }
+  const b = Math.max(110, Math.min(v.b * b0, b0 * 0.92, (h0 - 90) * 0.92 * r)), h = b / r, oben = $("leiste").offsetHeight + 16, x = Math.max(8, Math.min(b0 - b - 16, v.x * b0 - b / 2)), y = Math.max(oben, Math.min(h0 - h - 16, v.y * h0 - h / 2));
+  Object.assign(k.style, { left: x + "px", top: y + "px", width: b + "px", height: h + "px" });
+}
+{
+  const k = $("vorlage"), z = new Map(); let g = null;
+  const lage = () => { const l = [...z.values()], x = l.reduce((s, p) => s + p[0], 0) / l.length, y = l.reduce((s, p) => s + p[1], 0) / l.length; return { x, y, ab: l.length > 1 ? Math.hypot(l[0][0] - x, l[0][1] - y) : 0 }; };
+  const fasse = ecke => { const b0 = $("puzzle").clientWidth, h0 = $("puzzle").clientHeight, r = k.getBoundingClientRect(); g = { ...lage(), ecke, b: r.width, h: r.height, mx: r.left + r.width / 2, my: r.top + r.height / 2, b0, h0 }; };
+  k.addEventListener("pointerdown", e => { if (e.target.closest("button")) return; e.preventDefault(); k.setPointerCapture(e.pointerId); z.set(e.pointerId, [e.clientX, e.clientY]); fasse(e.target.id === "vorlageEcke" && z.size === 1); });
+  k.addEventListener("pointermove", e => {
+    if (!z.has(e.pointerId)) return; z.set(e.pointerId, [e.clientX, e.clientY]); const m = lage(), v = einst.vorlage;
+    if (g.ecke) { const f = Math.max(110 / g.b, (g.b + m.x - g.x) / g.b); v.b = g.b * f / g.b0; v.x = (g.mx - g.b / 2 + g.b * f / 2) / g.b0; v.y = (g.my - g.h / 2 + g.h * f / 2) / g.h0; }
+    else { const f = g.ab && m.ab ? Math.max(110 / g.b, m.ab / g.ab) : 1; v.b = g.b * f / g.b0; v.x = (m.x + (g.mx - g.x) * f) / g.b0; v.y = (m.y + (g.my - g.y) * f) / g.h0; }
+    vorlage();
+  });
+  for (const n of ["pointerup", "pointercancel"]) k.addEventListener(n, e => { if (z.delete(e.pointerId)) { if (z.size) fasse(false); else setze("vorlage", einst.vorlage); } });
+  for (const n of ["touchstart", "touchmove", "gesturestart", "gesturechange", "contextmenu"]) k.addEventListener(n, e => { if (!e.target.closest("button")) e.preventDefault(); }, { passive: false });
+  addEventListener("resize", () => { if (jetzt) setTimeout(vorlage, 60); });
 }
 function schritte() { const a = $("leiste").querySelector("[data-a=schrittZurueck]"), v = $("leiste").querySelector("[data-a=schrittVor]"); if (a) { a.disabled = !tisch.zurueckListe?.length; v.disabled = !tisch.vorListe?.length; } }
 function zaehle() { if ($("stand") && jetzt) $("stand").textContent = t("fortschritt", jetzt.spiel.gelegt(), jetzt.spiel.n); }
 async function generiere() {
-  const p = passform(), k = p.k0 * schnitt.z, b = p.b / k, h = p.h / k, f = Math.min(BILD_MAX, Math.max(1200, Math.max(b, h))) / Math.max(b, h), l = leinwand(b * f, h * f), c = l.getContext("2d");
+  const p = passform(), k = p.k0 * schnitt.z, b = p.b / k, h = p.h / k, f = Math.min(schnitt.teile > 300 ? BILD_MAX : 2000, Math.max(schnitt.teile > 300 ? 2000 : 1200, b, h)) / Math.max(b, h), l = leinwand(b * f, h * f), c = l.getContext("2d");
   c.imageSmoothingQuality = "high"; c.drawImage(foto, schnitt.x - b / 2, schnitt.y - h / 2, b, h, 0, 0, l.width, l.height);
   const s = schnitt; foto = schnitt = null; const id = `${Date.now()}-${s.startwert}`; jetzt = { id, spiel: null }; zeige("puzzle"); $("puzzle").classList.add("film"); $("geschafft").hidden = true;
   $("leiste").innerHTML = `<button>${bild("menue")}${t("menue")}</button><div id="hilfen"><button>${bild("ordnen")}${t("rand")}</button></div>`; tisch.groesse();
@@ -118,7 +153,7 @@ async function sichere() { clearTimeout(spaet); spaet = 0; if (!jetzt?.da) retur
 async function oeffne(id) {
   const e = (await speicher.liste()).find(x => x.id === id), b = e && await speicher.holeBild(id); if (!b) return start();
   const u = URL.createObjectURL(b), i = new Image(); i.src = u; await i.decode(); const l = leinwand(e.stand.B, e.stand.H); l.getContext("2d").drawImage(i, 0, 0, l.width, l.height); URL.revokeObjectURL(u);
-  const spiel = new Spiel(e.stand); jetzt = { id, spiel, klein: e.klein, da: true }; zeige("puzzle"); $("puzzle").classList.remove("film"); $("geschafft").hidden = true; leiste(); tisch.oeffne(spiel, l); if (spiel.fertig()) { tisch.v = tisch.rahmenSicht(); geschafft(); }
+  const spiel = new Spiel(e.stand); jetzt = { id, spiel, klein: e.klein, da: true }; zeige("puzzle"); $("puzzle").classList.remove("film"); $("geschafft").hidden = true; tisch.oeffne(spiel, l); leiste(); tisch.einpassen(); if (spiel.fertig()) { tisch.v = tisch.rahmenSicht(); geschafft(); }
 }
 function geschafft() {
   tisch.vorschau = false; tisch.nurRand = false; leiste(); const g = $("geschafft"); g.hidden = false;
@@ -141,7 +176,7 @@ let steinPfad = "";
 function stein() { if (!steinPfad) { const f = zerlege({ B: 156, H: 156, spalten: 3, zeilen: 3, startwert: 4 }).teile[4]; let d = ""; zeichnePfad({ moveTo: (x, y) => { d += `M${x} ${y}`; }, bezierCurveTo: (...a) => { d += `C${a.map(x => x.toFixed(1)).join(" ")}`; } }, f.seiten, f.hx - 100, f.hy - 60); steinPfad = d + "z"; } return `<path class="stein" d="${steinPfad}"/>`; }
 function anleitung() {
   const fi = (x, y) => `<circle class="finger" cx="${x}" cy="${y}" r="11"/>`, g = (s, a) => `<div class="geste"><svg viewBox="0 0 200 120" aria-hidden="true">${s}</svg><b>${t(a)}</b><p class="leise">${t(a + "t")}</p></div>`;
-  fenster(titel("anleitung") + `<div class="gesten">${g(`<path class="bogen" d="M50 108H150"/><g class="g1">${stein()}${fi(104, 66)}</g>`, "a1")}${g(`<g class="pappe g4b">${stein()}</g><g class="g4">${stein()}</g>${fi(100, 60)}<circle class="bogen" cx="100" cy="60" r="19"/>`, "a5")}${jetzt && !jetzt.spiel.s.drehen ? "" : g(`<path class="bogen" d="M100 8A52 52 0 0 1 152 60"/><g class="g2">${stein()}${fi(72, 60)}${fi(128, 60)}</g>`, "a2")}${g(`<rect class="blass" x="46" y="20" width="108" height="80" rx="8"/><g class="g3">${fi(100, 24)}${fi(66, 82)}${fi(134, 82)}</g>`, "a3")}${jetzt && jetzt.spiel.s.drehen ? "" : g(`<rect class="blass" x="40" y="14" width="120" height="92" rx="8"/><g class="stein"><rect x="52" y="26" width="26" height="26" rx="5"/><rect x="87" y="26" width="26" height="26" rx="5"/><rect x="122" y="26" width="26" height="26" rx="5"/><rect x="52" y="66" width="26" height="26" rx="5"/><rect x="87" y="66" width="26" height="26" rx="5"/><rect x="122" y="66" width="26" height="26" rx="5"/></g>`, "a4")}</div>${matchMedia("(any-pointer: fine)").matches ? `<p class="leise">${t("maus")}</p>` : ""}<button class="knopf haupt" data-a="zu">${t(jetzt ? "los" : "schliessen")}</button>`, true);
+  fenster(titel("anleitung") + `<div class="gesten">${g(`<path class="bogen" d="M50 108H150"/><g class="g1">${stein()}${fi(104, 66)}</g>`, "a1")}${g(`<g class="pappe g4b">${stein()}</g><g class="g4">${stein()}</g>${fi(100, 60)}<circle class="bogen" cx="100" cy="60" r="19"/>`, "a5")}${g(`<path class="bogen" d="M100 8A52 52 0 0 1 152 60"/><g class="g2">${stein()}${fi(72, 60)}${fi(128, 60)}</g>`, "a2")}${g(`<rect class="blass" x="46" y="20" width="108" height="80" rx="8"/><g class="g3">${fi(64, 78)}${fi(136, 42)}</g>`, "a3")}${g(`<rect class="blass" x="40" y="14" width="120" height="92" rx="8"/><g class="g1"><rect x="68" y="34" width="64" height="48" rx="5" fill="#fffdf8" stroke="#a8472a" stroke-width="3"/><path class="stein" d="M73 77l18-20 13 12 9-8 14 16z"/><circle class="stein" cx="114" cy="48" r="5"/>${fi(100, 60)}</g>`, "a4")}</div>${matchMedia("(any-pointer: fine)").matches ? `<p class="leise">${t("maus")}</p>` : ""}<button class="knopf haupt" data-a="zu">${t(jetzt ? "los" : "schliessen")}</button>`, true);
 }
 const frage = (k, info, ja, id = "") => fenster(titel(k) + `<p>${t(info)}</p><div class="paar"><button class="knopf" data-a="zu">${t("nein")}</button><button class="knopf haupt" data-a="${ja}" data-id="${id}">${t(ja === "abbrechenJa" ? "abbrechenJa" : "loeschen")}</button></div>`);
 async function verlasse(loeschen) { zu(); const id = jetzt?.id, da = jetzt?.da; if (loeschen) { clearTimeout(spaet); jetzt = null; if (id) await speicher.loesche(id).catch(() => {}); } else if (da) await sichere(); tisch.schliesse(); await start(); }
@@ -153,6 +188,7 @@ const TUN = {
   abbrechen: () => frage("abbrechenFrage", "abbrechenWarnung", "abbrechenJa"), abbrechenJa: () => verlasse(true),
   schnitt: e => { if (e.k === "drehen") schnitt.drehen = !schnitt.drehen; else if (e.k === "hoch") schnitt.hoch = e.w === "hoch"; else schnitt[e.k] = e.k === "teile" ? +e.w : e.w; zeichneWahl(); maleSchnitt(true); },
   generiere, schalte: e => { setze(e.k, !einst[e.k]); if (e.k === "wach") wachen(); if (e.k === "ton" && einst.ton) { ton.wecke(); setTimeout(ton.klick, 60); } tisch.alt = true; tisch.neu(); einstellungen(); }, waehle: e => { setze(e.k, e.w); aussehen(); einstellungen(); },
+  vorlage: () => { setze("vorlage", { ...einst.vorlage, an: !einst.vorlage.an }); leiste(); },
   unterlage: unterlagen, unterlageWahl: e => { setze("unterlage", e.w); tisch.alt = true; tisch.neu(); for (const b of $("fenster").querySelectorAll("[data-w]")) b.setAttribute("aria-pressed", b.dataset.w === e.w); }, schrittZurueck: () => tisch.schrittZurueck(), schrittVor: () => tisch.schrittVor(),
   vorschau: () => { tisch.vorschau = !tisch.vorschau; tisch.alt = true; tisch.neu(); leiste(); }, rand: () => tisch.ordne("rand"), ordnen: () => tisch.ordne("ordnen"), nurRand: () => { tisch.setzeNurRand(!tisch.nurRand); leiste(); }, alles: () => tisch.einpassen(),
   fugen: () => { tisch.ohneFugen = !tisch.ohneFugen; tisch.neu(); geschafft(); }, neuLaden: () => location.reload(),

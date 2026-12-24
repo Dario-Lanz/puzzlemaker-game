@@ -26,27 +26,35 @@ export class Tisch {
 
   oeffne(spiel, bild) {
     Object.assign(this, { spiel, bild, halt: null, film: null, flug: null, effekte: [], modus: null, nurRand: false, vorschau: false, ohneFugen: 0 });
-    this.zeiger.clear(); this.vorrat = []; this.ruecken = []; this.schatten = []; this.zurueckListe = []; this.vorListe = []; this.ruheV = null; this.traege = false; this.pfade = []; this.vorn = 0;
+    this.raeume(); this.zeiger.clear(); this.vorrat = []; this.ruecken = []; this.schatten = []; this.zurueckListe = []; this.vorListe = []; this.ruheV = null; this.traege = false; this.pfade = []; this.vorn = 0;
     this.brett = leinwand(spiel.s.B, spiel.s.H); this.brettFest = new Set();
     this.naehte = spiel.form.naehte.map(k => { const p = new Path2D(); naehtePfad(p, k); return p; });
-    this.groesse(); this.einpassen();
+    this.naehteAlle = null; this.groesse(); this.einpassen();
   }
-  schliesse() { this.spiel = null; this.film = this.flug = this.halt = null; this.vorrat = this.schatten = this.ruecken = []; this.brett = null; this.bild = null; this.ruhe.width = this.ruhe.height = 1; this.neu(); }
+  // Speicher der Teilbilder sofort freigeben, Safari wartet damit sonst lange
+  raeume() { for (const b of this.blaetter || []) b.l.width = b.l.height = 1; this.blaetter = []; }
+  schliesse() { this.raeume(); this.spiel = null; this.film = this.flug = this.halt = null; this.vorrat = this.schatten = this.ruecken = []; this.brett = null; this.bild = null; this.ruhe.width = this.ruhe.height = 1; this.neu(); }
 
+  // Platz auf einem Sammelblatt. Viele Teile teilen sich wenige große Leinwände, tausende einzelne wären zu viel für das iPad.
+  platz(art, b, h) {
+    b = Math.ceil(b); h = Math.ceil(h); let q = this.blaetter.findLast(q => q.art === art);
+    if (!q || q.n === q.s * q.z) { const rest = this.spiel.n - this.vorn, s = Math.min(rest, Math.max(1, Math.floor(2048 / b))), z = Math.min(Math.ceil(rest / s), Math.max(1, Math.floor(2048 / h))); q = { art, s, z, n: 0, l: leinwand(s * b, z * h) }; this.blaetter.push(q); }
+    const x = q.n % q.s * b, y = Math.floor(q.n / q.s) * h, c = q.l.getContext("2d"); q.n++; c.setTransform(1, 0, 0, 1, x + b / 2, y + h / 2); return [{ l: q.l, x, y, width: b, height: h }, c];
+  }
   // Teile einmalig als eigene Bilder vorbereiten, scheibchenweise, damit die Animation nicht stockt
   bereite(ms) {
     const ende = performance.now() + ms, F = this.spiel.form;
     while (this.vorn < this.spiel.n && performance.now() < ende) {
-      const f = F.teile[this.vorn], b = F.cb + 2 * F.ueber + 4, h = F.ch + 2 * F.ueber + 4, p = new Path2D(), l = leinwand(b, h), c = l.getContext("2d");
+      const f = F.teile[this.vorn], b = F.cb + 2 * F.ueber + 4, h = F.ch + 2 * F.ueber + 4, p = new Path2D(), [l, c] = this.platz("vorn", b, h);
       zeichnePfad(p, f.seiten, f.hx, f.hy); p.closePath();
-      c.translate(l.width / 2, l.height / 2); c.save(); c.clip(p); c.drawImage(this.bild, -f.hx, -f.hy);
+      c.save(); c.clip(p); c.drawImage(this.bild, f.hx - b / 2, f.hy - h / 2, b, h, -b / 2, -h / 2, b, h);
       const w = Math.max(1.2, F.u * 0.018);
       c.lineWidth = w * 2; c.strokeStyle = "rgba(255,255,255,.42)"; c.translate(w * 0.7, w * 0.7); c.stroke(p); c.strokeStyle = "rgba(0,0,0,.4)"; c.translate(-w * 1.4, -w * 1.4); c.stroke(p); c.restore();
       c.lineWidth = Math.max(0.8, F.u * 0.007); c.strokeStyle = "rgba(20,14,8,.55)"; c.stroke(p);
-      const s = leinwand(b / 4 + 8, h / 4 + 8), d = s.getContext("2d"); d.translate(s.width / 2, s.height / 2); d.scale(0.25, 0.25); d.lineJoin = "round"; d.fillStyle = "rgba(0,0,0,.5)"; d.fill(p); d.strokeStyle = "rgba(0,0,0,.13)";
+      const [s, d] = this.platz("schatten", b / 4 + 8, h / 4 + 8); d.scale(0.25, 0.25); d.lineJoin = "round"; d.fillStyle = "rgba(0,0,0,.5)"; d.fill(p); d.strokeStyle = "rgba(0,0,0,.13)";
       for (const q of [0.03, 0.06, 0.09, 0.12]) { d.lineWidth = F.u * q; d.stroke(p); }
       // Rückseite aus Pappe, halbe Auflösung reicht
-      const o = leinwand(b / 2, h / 2), r = o.getContext("2d"); r.translate(o.width / 2, o.height / 2); r.scale(0.5, 0.5); r.save(); r.clip(p); r.fillStyle = "#b8b3aa"; r.fillRect(-b, -h, 2 * b, 2 * h); const zz = zufall(this.vorn + 1); for (let q = 0; q < 90; q++) { r.fillStyle = zz() < 0.5 ? "rgba(70,60,50,.16)" : "rgba(255,255,250,.24)"; r.fillRect((zz() - 0.5) * b, (zz() - 0.5) * h, F.u * (0.02 + zz() * 0.07), F.u * 0.014); }
+      const [o, r] = this.platz("hinten", b / 2, h / 2); r.scale(0.5, 0.5); r.save(); r.clip(p); r.fillStyle = "#b8b3aa"; r.fillRect(-b, -h, 2 * b, 2 * h); const zz = zufall(this.vorn + 1); for (let q = 0; q < (this.spiel.n > 300 ? 24 : 90); q++) { r.fillStyle = zz() < 0.5 ? "rgba(70,60,50,.16)" : "rgba(255,255,250,.24)"; r.fillRect((zz() - 0.5) * b, (zz() - 0.5) * h, F.u * (0.02 + zz() * 0.07), F.u * 0.014); }
       r.lineWidth = w * 2; r.strokeStyle = "rgba(0,0,0,.3)"; r.translate(w * 0.7, -w * 0.7); r.stroke(p); r.strokeStyle = "rgba(255,255,255,.5)"; r.translate(-w * 1.4, w * 1.4); r.stroke(p); r.restore(); r.lineWidth = Math.max(1, F.u * 0.009); r.strokeStyle = "rgba(20,14,8,.6)"; r.stroke(p);
       this.ruecken.push(o); this.vorrat.push(l); this.schatten.push(s); this.pfade.push(p); this.vorn++;
     }
@@ -103,25 +111,59 @@ export class Tisch {
       const i = this.trifft(p.x, p.y, !maus);
       if (i >= 0 && maus && e.button === 2) { this.viertel(i); this.modus = "warten"; }
       else if (i >= 0) this.greife(i, p); else this.sichtStart();
-    } else if (n === 2 && this.modus === "zieh") {
-      // Zwei Finger drehen das Teil. Liegt der zweite weit weg oder ist Drehen aus, wird gezoomt.
-      const [a, b] = [...this.zeiger.values()], j = this.trifft(p.x, p.y, false), nah = Math.hypot(a.x - b.x, a.y - b.y) < 240 || this.halt.bewegt || j >= 0 && this.halt.l.includes(j);
-      if (this.spiel.s.drehen && nah) this.drehStart(); else { this.zurueck(); this.sichtStart(); }
-    } else { if (this.halt) this.zurueck(); this.sichtStart(); }
+    } else if (this.modus === "dreh") this.neuGefasst();
+    else {
+      // Zwei Finger: auseinander vergrößert, im Kreis dreht das Teil. Was gemeint ist, zeigt die Bewegung. Drei Finger drehen das Teil immer.
+      const i = this.gemeint(p), start = this.abstaende();
+      if (n > 2 && i >= 0) this.drehe(i, start);
+      else if (n === 2 && i >= 0) { const s = this.schwer(), [wx, wy] = this.welt(s.x, s.y); this.modus = "paar"; this.griff = { ...s, wx, wy, v: { ...this.v }, start, i }; }
+      else { this.weglegen(); if (!this.film) this.sichtStart(); }
+    }
+  }
+  // Welches Teil meinen die Finger? Das gehaltene, das zwischen den Fingern oder das unter dem letzten Finger
+  gemeint(p) {
+    if (this.halt?.bewegt) return this.halt.i;
+    const s = this.schwer(); let i = -1; if (s.ab < 95) i = this.trifft(s.x, s.y, false);
+    if (i < 0 && this.halt) i = this.halt.i; if (i < 0 && this.modus === "paar") i = this.griff.i;
+    if (i < 0) for (const q of [p, ...this.zeiger.values()]) { i = this.trifft(q.x, q.y, false); if (i >= 0) break; }
+    return i;
+  }
+  // Schon gezogenes Teil dort ablegen, nur berührtes unverändert lassen
+  weglegen() { if (this.halt) this.halt.bewegt ? this.lege(true) : this.zurueck(); }
+  abstaende() { const s = this.schwer(), m = new Map(); for (const [k, p] of this.zeiger) m.set(k, [p.x - s.x, p.y - s.y]); return m; }
+  drehe(i, start) {
+    const s = this.schwer(); if (!this.halt || !this.halt.set.has(i)) { if (this.halt) this.zurueck(); this.greife(i, s); }
+    const h = this.halt, [x, y] = this.welt(s.x, s.y); this.spiel.verschiebe(h.l, h.dx, h.dy); Object.assign(h, { wx: x, wy: y, dx: 0, dy: 0, ax: 0, ay: 0, winkel: 0, basis: 0, start, bewegt: true }); this.modus = "dreh"; this.ziehe();
+  }
+  // Ein Finger kam dazu oder ging weg: Lage und Winkel behalten
+  neuGefasst() { const h = this.halt, s = this.schwer(), [x, y] = this.welt(s.x, s.y); h.basis = h.winkel; h.start = this.abstaende(); h.ax = x - h.wx - h.dx; h.ay = y - h.wy - h.dy; }
+  // Einmal je Bild, wenn beide Finger ihre neue Stelle gemeldet haben
+  entscheide() {
+    const g = this.griff, [[ax, ay], [bx, by]] = [...g.start.values()], [a, b] = [...this.zeiger.values()], x0 = bx - ax, y0 = by - ay, l = Math.hypot(x0, y0) || 1, x = b.x - a.x - x0, y = b.y - a.y - y0;
+    const laengs = Math.abs(x * x0 + y * y0) / l, quer = Math.abs(y * x0 - x * y0) / l, s = this.schwer(), weg = Math.hypot(s.x - g.x, s.y - g.y);
+    if (Math.hypot(x, y) < 12 && weg < 18) return;
+    if (quer > laengs * 1.2 && quer > weg * 0.8) return this.drehe(g.i, g.start);
+    this.weglegen(); if (this.film) return; this.modus = "sicht"; this.schiebeSicht();
   }
   bewegt(e) {
     const p = this.zeiger.get(e.pointerId); if (!p) return; e.preventDefault(); Object.assign(p, this.ort(e));
-    if (this.modus === "sicht") {
+    if (this.modus === "sicht") this.schiebeSicht(); else if (this.modus === "paar") this.neu();
+    else if (this.halt) { if (Math.hypot(p.x - p.x0, p.y - p.y0) > 6) this.halt.bewegt = true; this.ziehe(); }
+  }
+  schiebeSicht() {
       const s = this.schwer(), g = this.griff, f = g.ab > 0 && s.ab > 0 ? s.ab / g.ab : 1, v = this.begrenze({ k: g.v.k * f, x: 0, y: 0 });
       v.x = s.x - g.wx * v.k; v.y = s.y - g.wy * v.k; this.v = this.begrenze(v); this.alt = true; this.neu(); this.melde("sicht");
-    } else if (this.halt) { if (Math.hypot(p.x - p.x0, p.y - p.y0) > 6) this.halt.bewegt = true; this.ziehe(); }
   }
   hoch(e) {
     if (!this.zeiger.has(e.pointerId)) return; const p = this.zeiger.get(e.pointerId); this.zeiger.delete(e.pointerId);
     if (this.modus === "zieh") {
       const tipp = !this.halt.bewegt && performance.now() - p.t < 350, i = this.halt.i; this.lege(!tipp); this.modus = null;
       if (tipp) { const g = this.spiel.s.teile[i].g, z = performance.now(); if (this.tipp && this.tipp.g === g && z - this.tipp.t < 420) { this.tipp = null; this.viertel(i); } else this.tipp = { g, t: z }; }
-    } else if (this.modus === "dreh") {
+    } else if (this.modus === "paar") {
+      // Nichts entschieden: ein gezogenes Teil bleibt am verbliebenen Finger, sonst passiert nichts
+      if (this.halt?.bewegt && this.zeiger.size) { this.modus = "zieh"; this.neuGefasst(); } else { this.weglegen(); this.modus = "warten"; }
+    } else if (this.modus === "dreh" && this.zeiger.size > 1) this.neuGefasst();
+    else if (this.modus === "dreh") {
       const i = this.halt.i; this.drehEnde(); const rest = [...this.zeiger.values()][0];
       if (rest && !this.spiel.s.teile[i].fest) this.greife(i, rest, true); else this.modus = this.zeiger.size ? "warten" : null;
     } else if (this.modus === "sicht" && this.zeiger.size) this.sichtStart();
@@ -131,21 +173,21 @@ export class Tisch {
   schwer() { const l = [...this.zeiger.values()], x = l.reduce((s, p) => s + p.x, 0) / l.length, y = l.reduce((s, p) => s + p.y, 0) / l.length; return { x, y, ab: l.length > 1 ? l.reduce((s, p) => s + Math.hypot(p.x - x, p.y - y), 0) / l.length : 0 }; }
   sichtStart() { this.modus = "sicht"; const s = this.schwer(), [wx, wy] = this.welt(s.x, s.y); this.griff = { ...s, wx, wy, v: { ...this.v } }; }
   greife(i, p, bewegt = false) {
-    const T = this.spiel.s.teile, l = this.spiel.gruppe(T[i].g), [wx, wy] = this.welt(p.x, p.y), w0 = T[i].w; if (!bewegt) this.merke(); T[i].w = 0; this.spiel.nachOben(l); l.sort((a, b) => T[a].z - T[b].z);
-    this.halt = { i, l, set: new Set(l), wx, wy, dx: 0, dy: 0, winkel: 0, w0, bewegt, t: performance.now() }; this.modus = "zieh"; this.alt = true; this.neu();
+    const T = this.spiel.s.teile, l = this.spiel.gruppe(T[i].g), [wx, wy] = this.welt(p.x, p.y), w0 = T[i].w; if (!this.vorher) this.merke(); T[i].w = 0; this.spiel.nachOben(l); l.sort((a, b) => T[a].z - T[b].z);
+    this.halt = { i, l, set: new Set(l), wx, wy, dx: 0, dy: 0, ax: 0, ay: 0, basis: 0, winkel: 0, w0, bewegt, t: performance.now() }; this.modus = "zieh"; this.alt = true; this.neu();
   }
   ziehe() {
     const h = this.halt, s = this.schwer(), q = this.spiel.s.tisch, [x, y] = this.welt(s.x, s.y);
-    h.dx = klemme(x, q.x0, q.x1) - h.wx; h.dy = klemme(y, q.y0, q.y1) - h.wy;
-    if (this.modus === "dreh") { const [a, b] = [...this.zeiger.values()]; let w = Math.atan2(b.y - a.y, b.x - a.x) - h.w0; w -= Math.round((w - h.winkel) / (2 * Math.PI)) * 2 * Math.PI; h.winkel = w; }
+    h.dx = klemme(x - h.ax, q.x0, q.x1) - h.wx; h.dy = klemme(y - h.ay, q.y0, q.y1) - h.wy;
+    if (this.modus === "dreh") {
+      // Drehung, die am besten zu allen Fingern passt
+      let quer = 0, laengs = 0; for (const [k, p] of this.zeiger) { const o = h.start.get(k); if (!o) continue; quer += o[0] * (p.y - s.y) - o[1] * (p.x - s.x); laengs += o[0] * (p.x - s.x) + o[1] * (p.y - s.y); }
+      let w = h.basis + Math.atan2(quer, laengs); w -= Math.round((w - h.winkel) / (2 * Math.PI)) * 2 * Math.PI; h.winkel = w;
+    }
     this.neu();
   }
-  drehStart() {
-    const h = this.halt; this.spiel.verschiebe(h.l, h.dx, h.dy);
-    const [a, b] = [...this.zeiger.values()], s = this.schwer(), [wx, wy] = this.welt(s.x, s.y); Object.assign(h, { wx, wy, dx: 0, dy: 0, winkel: 0, w0: Math.atan2(b.y - a.y, b.x - a.x), bewegt: true }); this.modus = "dreh";
-  }
   drehEnde() {
-    const h = this.halt, q = Math.round(h.winkel / V), rest = h.winkel - q * V; this.spiel.verschiebe(h.l, h.dx, h.dy); const px = h.wx + h.dx, py = h.wy + h.dy;
+    const h = this.halt, q = Math.sign(h.winkel) * Math.floor(Math.abs(h.winkel) / V + 0.65), rest = h.winkel - q * V; this.spiel.verschiebe(h.l, h.dx, h.dy); const px = h.wx + h.dx, py = h.wy + h.dy;
     this.spiel.drehe(h.l, q, px, py); this.halt = null; this.schwinge(h.l, rest, px, py); if (!this.zeiger.size) this.einrasten(h.l); this.abschluss();
   }
   // Doppeltippen: verkehrt liegendes Teil umdrehen, sonst um 90 Grad drehen
@@ -154,9 +196,10 @@ export class Tisch {
     if (T[i].v) { this.spiel.wende(i); this.spiel.nachOben([i]); if (!this.wenigBewegung) this.schwung = { set: new Set([i]), wende: true, w: 0, x: T[i].x, y: T[i].y, t: performance.now(), dauer: 380 }; this.einrasten([i]); this.abschluss(); return; }
     this.vierteln(i);
   }
-  vierteln(i) { if (!this.spiel.s.drehen || this.spiel.s.teile[i].fest) return; const t = this.spiel.s.teile[i], l = this.spiel.gruppe(t.g), x = t.x, y = t.y; this.spiel.drehe(l, 1, x, y); this.schwinge(l, -V, x, y); this.einrasten(l); this.abschluss(); }
+  vierteln(i) { const t = this.spiel.s.teile[i], l = this.spiel.gruppe(t.g), x = t.x, y = t.y; this.spiel.drehe(l, 1, x, y); this.schwinge(l, -V, x, y); this.einrasten(l); this.abschluss(); }
   schwinge(l, w, x, y) { if (!this.wenigBewegung && Math.abs(w) > 0.01) this.schwung = { set: new Set(l), w, x, y, t: performance.now(), dauer: 170 }; }
-  zurueck() { this.halt = null; this.alt = true; this.neu(); }
+  // Abgebrochener Griff: alles liegt wieder wie vorher
+  zurueck() { if (this.vorher) for (const i of this.halt.l) { const { x, y, r, w } = this.vorher.teile[i]; Object.assign(this.spiel.s.teile[i], { x, y, r, w }); } this.vorher = null; this.halt = null; this.alt = true; this.neu(); }
   lege(rasten) { const h = this.halt; this.spiel.verschiebe(h.l, h.dx, h.dy); this.halt = null; if (rasten) this.einrasten(h.l); this.abschluss(); }
   einrasten(l) {
     const T = this.spiel.s.teile, neu = this.spiel.raste(T[l[0]].g, NAEHE[this.einst().naehe] || NAEHE.normal); this.spiel.kleineNachOben(this.spiel.gruppe(T[l[0]].g));
@@ -198,7 +241,10 @@ export class Tisch {
     const funken = Array.from({ length: 170 }, () => { const x = z(), y = z(), o = (Math.floor(y * 24) * 24 + Math.floor(x * 24)) * 4, w = Math.atan2(y - 0.5, x - 0.5) + (z() - 0.5) * 0.7, hell = z() < 0.4; return { x: x * B, y: y * H, vx: Math.cos(w), vy: Math.sin(w), v: (0.35 + z() * 0.9) * R, g: (0.02 + z() * 0.05) * F.u + R * 0.003, d: 0.6 + z() * 0.7, f: hell ? "255,240,205" : `${px[o]},${px[o + 1]},${px[o + 2]}` }; });
     const teile = this.spiel.s.teile.map((t, i) => { const f = F.teile[i], ab = Math.hypot(f.hx - B / 2, f.hy - H / 2) / R; return { ab, start: ab * 0.22 + z() * 0.1, kippt: t.v ? 1 : z() < 0.5 ? 2 : 0, umlauf: z() < 0.25 ? 0 : z() < 0.5 ? -1 : 1, bogen: (z() - 0.5) * 0.35, hub: 0.35 + z() * 0.45 }; });
     const ruhig = this.wenigBewegung;
-    this.film = { art: "schnitt", t: null, mitte, funken, teile, fertig, ruhig, a: ruhig ? 500 : 1250, b: ruhig ? 1 : 480, c: ruhig ? 400 : 1650 };
+    // Bei vielen Teilen wachsen die Linien ringweise, einzeln gezeichnet würde der Film stocken
+    let ringe = mitte.map((m, i) => ({ m, p: this.naehte[i], k: [i] }));
+    if (this.spiel.n > 300) { const g = new Map(); mitte.forEach((m, i) => { const q = Math.floor(m * 26); if (!g.has(q)) g.set(q, { m: (q + 0.5) / 26, p: new Path2D(), k: [], n: 0 }); const e = g.get(q); e.p.addPath(this.naehte[i]); if (e.n++ % 9 === 0) e.k.push(i); }); ringe = [...g.values()]; }
+    this.film = { art: "schnitt", t: null, ringe, funken, teile, fertig, ruhig, a: ruhig ? 500 : 1250, b: ruhig ? 1 : 480, c: ruhig ? 400 : 1650 };
     this.neu();
   }
   springeVor() { const f = this.film; this.bereite(1e9); this.film = null; if (f.art === "schnitt") { this.v = this.passend(); this.melde("sicht"); } this.alt = true; this.neu(); f.fertig(); }
@@ -211,11 +257,11 @@ export class Tisch {
   neu() { if (!this.laeuft) { this.laeuft = true; requestAnimationFrame(this.takt); } }
   takt(t) {
     this.laeuft = false; if (!this.spiel || !this.b) { this.c.setTransform(1, 0, 0, 1, 0, 0); return this.c.clearRect(0, 0, this.canvas.width, this.canvas.height); }
-    this.bilder++;
+    this.bilder++; if (this.modus === "paar" && !this.film && this.zeiger.size === 2) this.entscheide();
     // Zwei Bilder nacheinander über 28 ms beim Zoomen: ab jetzt sparsam zeichnen
     if (this.modus === "sicht") { const d = t - (this.zuletzt || t); this.zuletzt = t; this.lahm = d > 28 && d < 250 ? (this.lahm || 0) + 1 : 0; if (this.lahm > 1) this.traege = true; } else this.zuletzt = 0;
     if (this.film) { this.filmBild(t); return; }
-    if (!this.bereite(12)) this.neu();
+    if (!this.bereite(this.spiel.n > 300 ? 40 : 12)) this.neu();
     if (this.halt) this.schiebeAmRand();
     this.male(t);
     if (this.effekte.length || this.schwung || this.flug) this.neu();
@@ -228,19 +274,19 @@ export class Tisch {
   }
   // sx staucht in der Breite: 1 Vorderseite, -1 gespiegelt, dazwischen beim Umdrehen
   lage(c, x = 0, y = 0, w = 0, m = 1, sx = 1) { const k = this.v.k * this.dpr, a = k * m * Math.cos(w), b = k * m * Math.sin(w); c.setTransform(a * sx, b * sx, -b, a, (this.v.x + x * this.v.k) * this.dpr, (this.v.y + y * this.v.k) * this.dpr); }
-  teil(c, i, x, y, w, m = 1, sx = this.spiel.s.teile[i].v ? -1 : 1) { const hinten = sx < 0, l = (hinten ? this.ruecken : this.vorrat)[i], g = hinten ? 1 : 0.5; if (!l) return; this.lage(c, x, y, w, m, sx); c.drawImage(l, -l.width * g, -l.height * g, l.width * g * 2, l.height * g * 2); }
-  wurf(c, i, x, y, w, m, tief, sx = this.spiel.s.teile[i].v ? -1 : 1) { const s = this.schatten[i]; if (!s) return; this.lage(c, x, y + tief, w, m, sx); c.drawImage(s, -s.width * 2, -s.height * 2, s.width * 4, s.height * 4); }
+  teil(c, i, x, y, w, m = 1, sx = this.spiel.s.teile[i].v ? -1 : 1) { const hinten = sx < 0, l = (hinten ? this.ruecken : this.vorrat)[i], g = hinten ? 1 : 0.5; if (!l) return; this.lage(c, x, y, w, m, sx); c.drawImage(l.l, l.x, l.y, l.width, l.height, -l.width * g, -l.height * g, l.width * g * 2, l.height * g * 2); }
+  wurf(c, i, x, y, w, m, tief, sx = this.spiel.s.teile[i].v ? -1 : 1) { const s = this.schatten[i]; if (!s) return; this.lage(c, x, y + tief, w, m, sx); c.drawImage(s.l, s.x, s.y, s.width, s.height, -s.width * 2, -s.height * 2, s.width * 4, s.height * 4); }
   rahmen(c, sicht = 1) {
     const { B, H } = this.spiel.s, r = this.spiel.form.u * 0.05 + 3; this.lage(c); c.globalAlpha = sicht;
     c.fillStyle = "rgba(0,0,0,.16)"; c.fillRect(-r, -r, B + 2 * r, H + 2 * r); c.fillStyle = "rgba(0,0,0,.1)"; c.fillRect(0, 0, B, H);
     c.lineWidth = 1.5 / this.v.k; c.strokeStyle = "rgba(255,255,255,.35)"; c.strokeRect(-r, -r, B + 2 * r, H + 2 * r);
     if (this.vorschau) { c.globalAlpha = 0.42 * sicht; c.drawImage(this.bild, 0, 0); c.globalAlpha = sicht; }
-    if (this.einst().umrisse) { c.lineWidth = 1.2 / this.v.k; c.strokeStyle = "rgba(255,255,255,.4)"; for (const p of this.naehte) c.stroke(p); }
+    if (this.einst().umrisse) { c.lineWidth = 1.2 / this.v.k; c.strokeStyle = "rgba(255,255,255,.4)"; if (!this.naehteAlle) { this.naehteAlle = new Path2D(); for (const p of this.naehte) this.naehteAlle.addPath(p); } c.stroke(this.naehteAlle); }
     c.globalAlpha = 1;
   }
   fest(c) {
     const T = this.spiel.s.teile, b = this.brett.getContext("2d");
-    for (let i = 0; i < T.length; i++) if (T[i].fest && !this.brettFest.has(i) && this.vorrat[i]) { const f = this.spiel.form.teile[i], l = this.vorrat[i]; b.drawImage(l, f.hx - l.width / 2, f.hy - l.height / 2); this.brettFest.add(i); }
+    for (let i = 0; i < T.length; i++) if (T[i].fest && !this.brettFest.has(i) && this.vorrat[i]) { const f = this.spiel.form.teile[i], l = this.vorrat[i]; b.drawImage(l.l, l.x, l.y, l.width, l.height, f.hx - l.width / 2, f.hy - l.height / 2, l.width, l.height); this.brettFest.add(i); }
     if (this.brettFest.size) { this.lage(c); c.drawImage(this.brett, 0, 0); }
   }
   // Ruhende Teile liegen in einem eigenen Bild. Beim Ziehen kommt nur das gegriffene Teil dazu.
@@ -260,7 +306,8 @@ export class Tisch {
     if (this.alt || this.loseAlt !== lose) {
       const r = this.ruhe.getContext("2d"); this.leer(r); this.rahmen(r); this.fest(r);
       // Gruppenweise: erst alle Schatten einer Gruppe, dann ihre Teile, sonst fielen Schatten auf die eigenen Nachbarn
-      const l = this.reihe().filter(i => !lose || !lose.has(i));
+      const weit = Math.max(this.spiel.form.cb, this.spiel.form.ch) * this.v.k, da = i => { const x = this.v.x + T[i].x * this.v.k, y = this.v.y + T[i].y * this.v.k; return x > -weit && y > -weit && x < this.b + weit && y < this.h + weit; };
+      const l = this.reihe().filter(i => (!lose || !lose.has(i)) && da(i));
       for (let a = 0; a < l.length;) { let e = a; while (e < l.length && T[l[e]].g === T[l[a]].g) e++; for (let j = a; j < e; j++) this.wurf(r, l[j], T[l[j]].x, T[l[j]].y, this.winkel(l[j]), 1, this.tief); for (let j = a; j < e; j++) this.teil(r, l[j], T[l[j]].x, T[l[j]].y, this.winkel(l[j])); a = e; }
       this.alt = this.vorn < this.spiel.n; this.loseAlt = lose; this.ruheV = { ...this.v };
     }
@@ -301,12 +348,12 @@ export class Tisch {
       // a) Glühende Schnittlinien wachsen von der Mitte nach außen
       const q = s / f.a, u = F.u; this.lage(c); c.fillStyle = "rgba(0,0,0,.22)"; c.fillRect(-u * 0.05, u * 0.02, B + u * 0.1, H + u * 0.08); c.drawImage(this.bild, 0, 0);
       c.lineCap = "round"; const koepfe = [];
-      for (let i = 0; i < this.naehte.length; i++) {
-        const p = f.ruhig ? q * 1.5 : (q * 1.45 - f.mitte[i] * 0.95) / 0.42; if (p <= 0) continue; const a = Math.min(1, p), l = u * 2.1, glut = p < 1 ? 1 : Math.max(0, 1 - (p - 1) * 1.1);
+      for (const ring of f.ringe) {
+        const p = f.ruhig ? q * 1.5 : (q * 1.45 - ring.m * 0.95) / 0.42; if (p <= 0) continue; const a = Math.min(1, p), l = u * 2.1, glut = p < 1 ? 1 : Math.max(0, 1 - (p - 1) * 1.1);
         if (!f.ruhig) c.setLineDash([l * a, l * 2]); c.globalAlpha = f.ruhig ? a : 1;
-        c.lineWidth = Math.max(1.2 / this.v.k, u * 0.02); c.strokeStyle = "rgba(25,16,8,.6)"; c.stroke(this.naehte[i]);
-        if (glut > 0 && !f.ruhig) { c.lineWidth = Math.max(5 / this.v.k, u * 0.07); c.strokeStyle = `rgba(255,190,90,${0.28 * glut})`; c.stroke(this.naehte[i]); c.lineWidth = Math.max(1.6 / this.v.k, u * 0.022); c.strokeStyle = `rgba(255,248,225,${0.95 * glut})`; c.stroke(this.naehte[i]); }
-        if (p < 1 && !f.ruhig) { const e = F.naehte[i], k = Math.min(5.999, a * 6), j = Math.floor(k), g = k - j, h = 1 - g, st = e.teile[j], an = j ? e.teile[j - 1][2] : e.start; koepfe.push([0, 1].map(n => h * h * h * an[n] + 3 * h * h * g * st[0][n] + 3 * h * g * g * st[1][n] + g * g * g * st[2][n])); }
+        c.lineWidth = Math.max(1.2 / this.v.k, u * 0.02); c.strokeStyle = "rgba(25,16,8,.6)"; c.stroke(ring.p);
+        if (glut > 0 && !f.ruhig) { c.lineWidth = Math.max(5 / this.v.k, u * 0.07); c.strokeStyle = `rgba(255,190,90,${0.28 * glut})`; c.stroke(ring.p); c.lineWidth = Math.max(1.6 / this.v.k, u * 0.022); c.strokeStyle = `rgba(255,248,225,${0.95 * glut})`; c.stroke(ring.p); }
+        if (p < 1 && !f.ruhig) for (const i of ring.k) { const e = F.naehte[i], k = Math.min(5.999, a * 6), j = Math.floor(k), g = k - j, h = 1 - g, st = e.teile[j], an = j ? e.teile[j - 1][2] : e.start; koepfe.push([0, 1].map(n => h * h * h * an[n] + 3 * h * h * g * st[0][n] + 3 * h * g * g * st[1][n] + g * g * g * st[2][n])); }
       }
       c.setLineDash([]); c.globalAlpha = 1; c.globalCompositeOperation = "lighter"; const gr = Math.max(u * 0.11, 5 / this.v.k); for (const [x, y] of koepfe) { c.drawImage(this.glanz(), x - gr, y - gr, gr * 2, gr * 2); } c.globalCompositeOperation = "source-over"; return;
     }
@@ -321,7 +368,7 @@ export class Tisch {
       return { i, x: x0 + dx * k - dy * b * o.bogen, y: y0 + dy * k + dx * b * o.bogen, w, m: 1 + hoch + 0.02 * (1 - k), tief: this.tief * (2 * (1 - k) + k + hoch * 9), hoch, sx: Math.abs(sx) < 0.04 ? 0.04 : sx };
     }).sort((a, b) => a.hoch - b.hoch || T[a.i].z - T[b.i].z);
     if (sc > 0) this.welle(c, sc / 900, R);
-    for (const o of orte) { c.globalAlpha = Math.max(0.35, 1 - o.hoch * 0.7); this.wurf(c, o.i, o.x, o.y, o.w, o.m, o.tief, o.sx ?? 1); c.globalAlpha = 1; if (sc > 0) this.teil(c, o.i, o.x, o.y, o.w, o.m, o.sx); }
+    for (const o of orte) { c.globalAlpha = Math.max(0.35, 1 - o.hoch * 0.7); if (sc <= 0 || T.length <= 800) this.wurf(c, o.i, o.x, o.y, o.w, o.m, o.tief, o.sx ?? 1); c.globalAlpha = 1; if (sc > 0) this.teil(c, o.i, o.x, o.y, o.w, o.m, o.sx); }
     if (sc <= 0) for (const o of orte) this.teil(c, o.i, o.x, o.y, o.w, o.m, 1);
     if (sc > 0) {
       const z = sc / 1000; this.lage(c);

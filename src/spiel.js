@@ -83,8 +83,12 @@ export class Spiel {
     for (const t of T) { t.x += (z() - 0.5) * 1.5 * u; t.y += (z() - 0.5) * 1.5 * u; t.w = this.s.drehen ? (z() - 0.5) * Math.PI / 2 : (z() - 0.5) * 0.7; t.v = false; t.z = z(); }
     // Etwa jedes sechste Teil zeigt die Rückseite
     for (let k = Math.max(1, Math.round(n / 6)); k;) { const t = T[Math.floor(z() * n)]; if (!t.v) { t.v = true; k--; } }
+    const weite = 1.6 * u;
     for (let k = 0; k < 90; k++) {
-      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const a = T[i], b = T[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1e-3, f = r[i] + r[j] - d; if (f > 0) { const m = f * 0.45 / d; a.x -= dx * m; a.y -= dy * m; b.x += dx * m; b.y += dy * m; } }
+      // Nur Teile aus benachbarten Feldern vergleichen, sonst dauert es bei 2000 Teilen zu lange
+      const feld = new Map(), fx = t => Math.floor(t.x / weite), fy = t => Math.floor(t.y / weite);
+      T.forEach((t, i) => { const s = fx(t) * 4096 + fy(t); feld.has(s) ? feld.get(s).push(i) : feld.set(s, [i]); });
+      for (let i = 0; i < n; i++) for (let gx = fx(T[i]) - 1, ex = gx + 2, y0 = fy(T[i]) - 1; gx <= ex; gx++) for (let gy = y0; gy <= y0 + 2; gy++) for (const j of feld.get(gx * 4096 + gy) || []) { if (j <= i) continue; const a = T[i], b = T[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1e-3, f = r[i] + r[j] - d; if (f > 0) { const m = f * 0.45 / d; a.x -= dx * m; a.y -= dy * m; b.x += dx * m; b.y += dy * m; } }
       for (let i = 0; i < n; i++) {
         const t = T[i], [rand, frei] = abstand[i], l = t.x + frei, re = B + frei - t.x, o = t.y + frei, un = H + frei - t.y;
         if (l > 0 && re > 0 && o > 0 && un > 0) { const m = Math.min(l, re, o, un); if (m === l) t.x = -frei; else if (m === re) t.x = B + frei; else if (m === o) t.y = -frei; else t.y = H + frei; }
