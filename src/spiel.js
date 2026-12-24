@@ -40,6 +40,7 @@ export class Spiel {
   }
   // Nach dem Loslassen: einrasten. Liefert die beteiligten Teile oder null.
   raste(g, naehe = NAEHE.normal) {
+    if (this.s.teile[this.gruppe(g)[0]].a) return null;
     const T = this.s.teile, F = this.form.teile, tol = naehe * this.form.u; let l = this.gruppe(g), traf = false;
     for (let weiter = true; weiter;) {
       weiter = false;
@@ -48,7 +49,7 @@ export class Spiel {
         if (!T[l[0]].v && Math.hypot(dx, dy) <= tol) { this.setzeFest(l); traf = true; }
       }
       suche: for (const i of l) for (const n of F[i].nachbarn) {
-        if (n < 0 || T[n].g === T[i].g || T[n].r !== T[i].r || T[n].v || T[i].v || Math.abs(T[n].w) > 0.3) continue;
+        if (n < 0 || T[n].g === T[i].g || T[n].r !== T[i].r || T[n].a || T[n].v || T[i].v || Math.abs(T[n].w) > 0.3) continue;
         const [ex, ey] = dreh(T[i].r, F[n].hx - F[i].hx, F[n].hy - F[i].hy), dx = T[n].x - ex - T[i].x, dy = T[n].y - ey - T[i].y;
         if (Math.hypot(dx, dy) > tol) continue;
         const andere = this.gruppe(T[n].g), fest = T[n].fest || T[i].fest;
@@ -69,7 +70,7 @@ export class Spiel {
   kleineNachOben(l) {
     const k = this.kasten(l), rein = [];
     for (const [g, m] of this.gruppen()) {
-      if (m.length >= l.length || g === this.s.teile[l[0]].g || this.s.teile[m[0]].fest) continue;
+      if (m.length >= l.length || g === this.s.teile[l[0]].g || this.s.teile[m[0]].fest || this.s.teile[m[0]].a) continue;
       const q = this.kasten(m); if (q.x0 < k.x1 && q.x1 > k.x0 && q.y0 < k.y1 && q.y1 > k.y0) rein.push(...m);
     }
     this.nachOben(rein);
@@ -97,11 +98,21 @@ export class Spiel {
     }
     T.map((_, i) => i).sort((a, b) => T[a].z - T[b].z).forEach((i, k) => { T[i].z = k; });
   }
+  // Schale: a heißt, das Teil liegt nicht auf dem Tisch. Der Tisch schrumpft auf den Rahmen mit etwas Ablage.
+  inSchale() {
+    const { B, H, teile: T } = this.s, l = Math.max(B, H), m = Math.max(0.05 * l, Math.min(0.11 * l, 1.1 * this.form.u)), q = this.s.tisch = { x0: -m, y0: -m, x1: B + m, y1: H + m }, hinein = []; this.s.schale = true;
+    for (const g of this.gruppen().values()) {
+      if (T[g[0]].fest) continue; if (g.length === 1) { Object.assign(T[g[0]], { a: true, v: false, w: 0, x: B / 2, y: H / 2 }); hinein.push(g[0]); continue; }
+      const k = this.kasten(g); this.verschiebe(g, Math.max(q.x0 - k.x0, Math.min(q.x1 - k.x1, 0)), Math.max(q.y0 - k.y0, Math.min(q.y1 - k.y1, 0)));
+    }
+    return hinein;
+  }
+  ausSchale() { this.s.schale = false; for (const t of this.s.teile) if (t.a) t.a = false; }
   // Lose Teile zurück an ihre Plätze vom Anfang. Der Startwert liefert dieselbe Unordnung noch einmal.
   // Gewendet, gedreht und verbunden bleibt, was schon gewendet, gedreht und verbunden ist.
   unordnen() {
     const { B, H, spalten, zeilen, startwert, drehen, seiten, teile: T } = this.s, a = new Spiel({ B, H, spalten, zeilen, startwert, drehen, seiten }).s, q = a.tisch, grosse = [], kleine = [];
-    this.s.tisch = q;
+    this.s.tisch = q; this.ausSchale();
     for (const l of this.gruppen().values()) {
       if (T[l[0]].fest) continue;
       if (l.length === 1) { const t = T[l[0]], u = a.teile[l[0]]; t.x = u.x; t.y = u.y; t.w = u.w; kleine.push(l[0]); continue; }
@@ -116,7 +127,7 @@ export class Spiel {
   // Lose Teile ohne Überlappung rund um den Rahmen legen. art: mischen, ordnen oder rand (Randteile nach außen)
   verteile(seiten, art, z = zufall((this.s.startwert + this.hoch) >>> 0)) {
     const { B, H } = this.s, F = this.form, T = this.s.teile, platz = 2 * (Math.max(F.cb, F.ch) / 2 + F.ueber) * 1.01, luft = 0.25 * F.u;
-    for (const t of T) t.w = 0;
+    this.ausSchale(); for (const t of T) t.w = 0;
     const lose = [...this.gruppen().values()].filter(l => !T[l[0]].fest).map(l => ({ l, k: this.kasten(l), rand: l.some(i => F.teile[i].rand), zufall: z() }));
     const mx = Math.max(1, Math.floor((B + 2 * luft) / platz)), my = Math.max(1, Math.floor((H + 2 * luft) / platz));
     // Alle Tischgrößen mit genug Plätzen, die mit den größten Teilen auf dem Bildschirm zuerst

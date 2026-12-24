@@ -7,6 +7,7 @@ Mach aus deinem eigenen Foto ein Puzzle. Ohne Uhr, ohne Werbung, ohne Anmeldung.
 - Eigenes Foto oder eines von drei Beispielbildern, 6 bis 2000 Teile
 - Mit den Fingern oder der Maus, gemacht für das iPad
 - Das Originalbild liegt als verschiebbare Vorlage dabei
+- Schale für viele Teile und kleine Bildschirme, sortiert nach Rand und Farbe
 - Zurück und Vor für jeden Schritt, Randteile sortieren, Aufräumen
 - Angefangene Puzzles werden auf dem Gerät gespeichert
 
