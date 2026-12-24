@@ -135,7 +135,7 @@ function auswahlleiste() {
   // Farben und Namen einzeln setzen: die Sicherheitsregel verbietet style im HTML, und Namen sind fremder Text
   for (const b of k.querySelectorAll(".farbe")) b.firstChild.style.background = tisch.farben().farben[b.dataset.w];
   k.querySelectorAll(".eigene").forEach((b, i) => { b.children[0].style.background = FARBEN[l[i].farbe]; b.children[1].textContent = l[i].name; });
-  const kopf = k.querySelector(".offen b"); if (kopf) kopf.textContent = `${tisch.schaleMit(offen).name} ${zahl[offen] || 0}`;
+  const kopf = k.querySelector(".offen b"); if (kopf) kopf.textContent = `${tisch.schaleMit(offen).name} (${zahl[offen] || 0})`;
   if (k.querySelector(".eigen")) k.querySelector(".eigen").scrollLeft = weg; k.scrollTop = hoch;
   const o = $("leiste").offsetHeight, m = tisch.schaleMass(); Object.assign(k.style, seite ? { width: m.b + "px", top: o + "px", bottom: "auto", maxHeight: (tisch.h - o - tisch.rand()[1]) * 0.5 + "px" } : { width: "100%", top: "auto", bottom: tisch.h - m.y + "px", maxHeight: "none" });
 }
@@ -199,7 +199,7 @@ async function sichere() { clearTimeout(spaet); spaet = 0; if (!jetzt?.da) retur
 async function oeffne(id) {
   const e = (await speicher.liste()).find(x => x.id === id), b = e && await speicher.holeBild(id); if (!b) return start();
   const u = URL.createObjectURL(b), i = new Image(); i.src = u; await i.decode(); const l = leinwand(e.stand.B, e.stand.H); l.getContext("2d").drawImage(i, 0, 0, l.width, l.height); URL.revokeObjectURL(u);
-  const spiel = new Spiel(e.stand); jetzt = { id, spiel, klein: e.klein, da: true }; zeige("puzzle"); $("vorschlag").hidden = $("sammeln").hidden = true; $("puzzle").classList.remove("film"); $("geschafft").hidden = true; tisch.oeffne(spiel, l); leiste(); tisch.einpassen(); schlageVor(); if (spiel.fertig()) { tisch.v = tisch.rahmenSicht(); geschafft(); }
+  const spiel = new Spiel(e.stand); jetzt = { id, spiel, klein: e.klein, da: true }; zeige("puzzle"); $("vorschlag").hidden = $("sammeln").hidden = true; $("puzzle").classList.remove("film"); $("geschafft").hidden = true; tisch.oeffne(spiel, l); leiste(); tisch.einpassen(); schlageVor(); if (spiel.fertig()) { tisch.v = tisch.rahmenSicht(); tisch.folgt = false; geschafft(); }
 }
 function geschafft() {
   tisch.vorschau = false; tisch.nurRand = false; leiste(); const g = $("geschafft"); g.hidden = false;

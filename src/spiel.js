@@ -131,6 +131,11 @@ export class Spiel {
     const T = this.s.teile, a = this.s.schale ? null : this.anfang(); this.s.schalen = (this.s.schalen || []).filter(q => q.id !== id); this.ordneSchalen(seiten); const q = this.s.basis;
     T.forEach((t, i) => { if (t.s !== id) return; t.s = 0; if (!a) return; const u = a.teile[i], r = this.form.u * 0.6; Object.assign(t, { a: false, w: u.w, x: Math.max(q.x0 + r, Math.min(q.x1 - r, u.x)), y: Math.max(q.y0 + r, Math.min(q.y1 - r, u.y)), z: ++this.hoch }); });
   }
+  // Rechteck um alles, was auf dem Tisch liegt, außer dem gerade Angefassten: Teilemitten und Schalen
+  umInhalt(ohne = null) {
+    const m = 0.35 * this.form.u, g = this.schaleWelt() * 0.38, k = { x0: 1 / 0, y0: 1 / 0, x1: -1 / 0, y1: -1 / 0 }, dazu = (x, y, r) => { k.x0 = Math.min(k.x0, x - r); k.x1 = Math.max(k.x1, x + r); k.y0 = Math.min(k.y0, y - r); k.y1 = Math.max(k.y1, y + r); };
+    this.s.teile.forEach((t, i) => { if (!t.a && !ohne?.has(i)) dazu(t.x, t.y, m); }); if (!this.s.schale) for (const q of this.s.schalen || []) if (!ohne?.has(q)) dazu(q.x, q.y, g); return k;
+  }
   // Größe einer Schale auf dem Tisch, von ordneSchalen festgelegt
   schaleWelt() { const q = this.s.basis || this.s.tisch; return (this.s.fach || 0.157 * Math.sqrt((q.x1 - q.x0) * (q.y1 - q.y0))) / 1.12; }
   // Schalen stehen in Reihen unter oder rechts neben den Teilen, je nachdem, wobei alles größer bleibt. Der Tisch wächst mit.
@@ -144,9 +149,9 @@ export class Spiel {
       return { u, g, n, q, k };
     };
     let best = null; for (let n = 1; n <= l.length; n++) for (const u of [true, false]) { const x = lege(u, n); if (!best || x.k > best.k * 1.001) best = x; }
-    const { u, g, n, q } = best, r = g / 2; s.tisch = q; s.fach = g;
+    const { u, g, n, q } = best; s.tisch = q; s.fach = g;
     l.forEach((e, i) => {
-      if (e.frei) { e.x = Math.max(q.x0 + r, Math.min(q.x1 - r, e.x)); e.y = Math.max(q.y0 + r, Math.min(q.y1 - r, e.y)); return; }
+      if (e.frei) return; // selbst hingestellt
       const reihe = Math.floor(i / n), m = Math.min(n, l.length - reihe * n), lang = (i % n - (m - 1) / 2) * Math.min(g * 1.25, Math.max(g, (u ? w : h) / n)), quer = (reihe + 0.5) * g; [e.x, e.y] = u ? [(b.x0 + b.x1) / 2 + lang, b.y1 + quer] : [b.x1 + quer, (b.y0 + b.y1) / 2 + lang];
     });
   }

@@ -66,7 +66,7 @@ export class Tisch {
   // ---------- Ansicht ----------
   groesse() {
     const r = this.canvas.getBoundingClientRect(); if (!r.width || !r.height) return;
-    const voll = !this.b || Math.abs(this.v.k / this.passK - 1) < 0.02, mx = this.b ? (this.b / 2 - this.v.x) / this.v.k : 0, my = this.b ? (this.h / 2 - this.v.y) / this.v.k : 0;
+    const voll = !this.b || this.folgt, mx = this.b ? (this.b / 2 - this.v.x) / this.v.k : 0, my = this.b ? (this.h / 2 - this.v.y) / this.v.k : 0;
     this.b = r.width; this.h = r.height; this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     for (const c of [this.canvas, this.ruhe]) { c.width = Math.round(this.b * this.dpr); c.height = Math.round(this.h * this.dpr); }
     if (this.schaleAn()) this.melde("schale");
@@ -75,18 +75,29 @@ export class Tisch {
   }
   // Nach einer Größenänderung sofort zeichnen, sonst blitzt eine leere Fläche auf
   bild1() { this.alt = true; if (this.spiel) this.male(performance.now()); this.neu(); }
-  passend(q = this.spiel.s.tisch) { const f = this.frei, k = Math.min(f.b / (q.x1 - q.x0), f.h / (q.y1 - q.y0)) * 0.98; if (q === this.spiel.s.tisch) this.passK = k; return { k, x: f.b / 2 - (q.x0 + q.x1) / 2 * k, y: f.o + f.h / 2 - (q.y0 + q.y1) / 2 * k }; }
+  // Lage, in der q ganz zu sehen ist. Ohne q: der Tisch, und wenn etwas außerhalb des Sichtbaren liegt, dieses mit.
+  passend(q = null) {
+    const f = this.frei, setze = q => { const k = Math.min(f.b / (q.x1 - q.x0), f.h / (q.y1 - q.y0)) * 0.98; return { k, x: f.b / 2 - (q.x0 + q.x1) / 2 * k, y: f.o + f.h / 2 - (q.y0 + q.y1) / 2 * k }; }; if (q) return setze(q);
+    // Ein Teil, das gerade aus dem Streifen kommt, zählt noch nicht
+    const t = this.spiel.s.tisch, n = this.spiel.umInhalt(this.halt?.neu ? this.halt.set : null); let v = setze(t);
+    if (!this.zeigt(n, v, f)) v = setze({ x0: Math.min(t.x0, n.x0), y0: Math.min(t.y0, n.y0), x1: Math.max(t.x1, n.x1), y1: Math.max(t.y1, n.y1) });
+    this.passK = v.k; return v;
+  }
+  zeigt(n, v = this.v, f = this.frei) { const s = this.sichtbarBei(v, f), e = 1 / v.k; return n.x0 >= s.x0 - e && n.y0 >= s.y0 - e && n.x1 <= s.x1 + e && n.y1 <= s.y1 + e; }
+  sichtbarBei(v, f = this.frei) { return { x0: -v.x / v.k, y0: (f.o - v.y) / v.k, x1: (f.b - v.x) / v.k, y1: (f.o + f.h - v.y) / v.k }; }
+  // Die ganze nutzbare Spielfläche: alles, was bei „Ganzer Tisch“ zu sehen ist
+  flaeche() { return this.sichtbarBei(this.passend()); }
   rahmenSicht() { const { B, H } = this.spiel.s, r = Math.max(B, H) * 0.06; return this.passend({ x0: -r, y0: -r, x1: B + r, y1: H + r }); }
   istGanz() { const v = this.passend(); return Math.abs(this.v.k / v.k - 1) < 0.01 && Math.hypot(this.v.x - v.x, this.v.y - v.y) < 6; }
-  einpassen() { this.v = this.passend(); this.alt = true; this.neu(); this.melde("sicht"); }
+  // folgt: Ganzer Tisch ist gewählt, die Ansicht passt sich bei Änderungen an. Endet mit dem Vergrößern.
+  einpassen() { this.v = this.passend(); this.folgt = true; this.alt = true; this.neu(); this.melde("sicht"); }
   welt(x, y) { return [(x - this.v.x) / this.v.k, (y - this.v.y) / this.v.k]; }
   begrenze(v) {
-    const q = this.spiel.s.tisch; this.passend();
-    v.k = klemme(v.k, this.passK * 0.8, Math.max(this.passK * 1.5, Math.min(this.b, this.h) * 0.6 / this.spiel.form.u));
-    const m = Math.min(this.b, this.h) * 0.35;
-    v.x = klemme(v.x, m - q.x1 * v.k, this.b - m - q.x0 * v.k); v.y = klemme(v.y, m - q.y1 * v.k, this.h - m - q.y0 * v.k); return v;
+    const f = this.frei, q = this.flaeche();
+    v.k = klemme(v.k, this.passK, Math.max(this.passK * 1.5, Math.min(this.b, this.h) * 0.6 / this.spiel.form.u));
+    v.x = klemme(v.x, f.b - q.x1 * v.k, -q.x0 * v.k); v.y = klemme(v.y, f.o + f.h - q.y1 * v.k, f.o - q.y0 * v.k); return v;
   }
-  zoome(f, x = this.b / 2, y = this.h / 2) { const [wx, wy] = this.welt(x, y), v = this.begrenze({ ...this.v, k: this.v.k * f }); v.x = x - wx * v.k; v.y = y - wy * v.k; this.v = this.begrenze(v); this.alt = true; this.neu(); this.melde("sicht"); }
+  zoome(f, x = this.b / 2, y = this.h / 2) { const [wx, wy] = this.welt(x, y), v = this.begrenze({ ...this.v, k: this.v.k * f }); v.x = x - wx * v.k; v.y = y - wy * v.k; this.v = this.begrenze(v); this.folgt = this.v.k < this.passK * 1.02; this.alt = true; this.neu(); this.melde("sicht"); }
 
   // ---------- Gesten ----------
   sichtbar(i) { return !this.nurRand || this.spiel.form.teile[i].rand || this.randGruppen.has(this.spiel.s.teile[i].g); }
@@ -161,7 +172,7 @@ export class Tisch {
   }
   schiebeSicht() {
       const s = this.schwer(), g = this.griff, f = g.ab > 0 && s.ab > 0 ? s.ab / g.ab : 1, v = this.begrenze({ k: g.v.k * f, x: 0, y: 0 });
-      v.x = s.x - g.wx * v.k; v.y = s.y - g.wy * v.k; this.v = this.begrenze(v); this.alt = true; this.neu(); this.melde("sicht");
+      v.x = s.x - g.wx * v.k; v.y = s.y - g.wy * v.k; this.v = this.begrenze(v); this.folgt = this.v.k < this.passK * 1.02; this.alt = true; this.neu(); this.melde("sicht");
   }
   hoch(e) {
     if (!this.zeiger.has(e.pointerId)) return; const p = this.zeiger.get(e.pointerId); this.zeiger.delete(e.pointerId);
@@ -189,8 +200,9 @@ export class Tisch {
     this.halt = { i, l, set: new Set(l), wx, wy, dx: 0, dy: 0, ax: 0, ay: 0, basis: 0, winkel: 0, w0, bewegt, innen: true, t: performance.now() }; this.modus = "zieh"; this.alt = true; this.neu();
   }
   ziehe() {
-    const h = this.halt, s = this.schwer(), o = this.stelle(), q = this.spiel.s.tisch, [x, y] = this.welt(o.x, o.y);
-    h.dx = klemme(x - h.ax, q.x0, q.x1) - h.wx; h.dy = klemme(y - h.ay, q.y0, q.y1) - h.wy;
+    const h = this.halt, s = this.schwer(), o = this.stelle(), q = h.flaeche ||= this.flaeche(), t = this.spiel.s.teile[h.i], m = 0.4 * this.spiel.form.u, [x, y] = this.welt(o.x, o.y);
+    // Die Mitte des angefassten Teils bleibt auf der sichtbaren Spielfläche
+    h.dx = klemme(t.x + x - h.ax - h.wx, q.x0 + m, q.x1 - m) - t.x; h.dy = klemme(t.y + y - h.ay - h.wy, q.y0 + m, q.y1 - m) - t.y;
     if (this.modus === "dreh") {
       // Drehung, die am besten zu allen Fingern passt
       let quer = 0, laengs = 0; for (const [k, p] of this.zeiger) { const o = h.start.get(k); if (!o) continue; quer += o[0] * (p.y - s.y) - o[1] * (p.x - s.x); laengs += o[0] * (p.x - s.x) + o[1] * (p.y - s.y); }
@@ -236,7 +248,7 @@ export class Tisch {
     const da = this.schaleAn(), war = !!s.schale; s.teile = z.teile; s.tisch = z.tisch; s.schale = z.schale; s.basis = z.basis; s.fach = z.fach; s.schalen = z.schalen; if (this.sammelt && !this.schaleMit(this.sammelt)) this.sammle(0); this.schaleNeu(); const anders = da !== this.schaleAn() || war !== z.schale; if (anders) this.melde("schale"); this.spiel.hoch = s.teile.reduce((m, t) => Math.max(m, t.z), 0); this.tipp = null;
     this.brett.getContext("2d").clearRect(0, 0, this.brett.width, this.brett.height); this.brettFest.clear(); if (this.nurRand) this.randMerken();
     if (!this.wenigBewegung) this.flug = { von: alt.teile.map(t => [t.x, t.y, t.r * V + t.w]), t: performance.now(), dauer: 320 };
-    const T = alt.tisch, n = z.tisch; if (anders || T.y1 !== n.y1 || T.x0 !== n.x0 || T.x1 !== n.x1 || T.y0 !== n.y0) this.einpassen();
+    const T = alt.tisch, n = z.tisch; if (anders || T.y1 !== n.y1 || T.x0 !== n.x0 || T.x1 !== n.x1 || T.y0 !== n.y0 || this.folgt && !this.zeigt(this.spiel.umInhalt())) this.einpassen();
     this.alt = true; this.neu(); this.melde("schritte"); this.melde("stand");
   }
   schrittZurueck() { this.gehe(this.zurueckListe, this.vorListe); }
@@ -265,11 +277,11 @@ export class Tisch {
     this.film = { art: "schnitt", t: null, ringe, funken, teile, fertig, ruhig, a: ruhig ? 500 : 1250, b: ruhig ? 1 : 480, c: ruhig ? 400 : 1650 };
     this.neu();
   }
-  springeVor() { const f = this.film; this.bereite(1e9); this.film = null; if (f.art === "schnitt") { this.v = this.passend(); this.melde("sicht"); } this.alt = true; this.neu(); f.fertig(); }
+  springeVor() { const f = this.film; this.bereite(1e9); this.film = null; if (f.art === "schnitt") { this.v = this.passend(); this.folgt = true; this.melde("sicht"); } this.alt = true; this.neu(); f.fertig(); }
   feier() {
     if (this.sammelt) this.sammle(0); this.spiel.s.schalen = []; this.sieb = "alle"; this.spiel.s.schale = false; this.melde("schale");
     const nach = this.rahmenSicht(); this.zeiger.clear(); this.modus = null;
-    this.film = { art: "feier", t: null, von: { ...this.v }, nach, dauer: this.wenigBewegung ? 700 : 2300, fertig: () => { this.v = this.rahmenSicht(); this.melde("fertig"); } }; this.neu();
+    this.film = { art: "feier", t: null, von: { ...this.v }, nach, dauer: this.wenigBewegung ? 700 : 2300, fertig: () => { this.v = this.rahmenSicht(); this.folgt = false; this.melde("fertig"); } }; this.neu();
   }
 
   // ---------- Zeichnen ----------

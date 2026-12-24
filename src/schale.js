@@ -43,7 +43,7 @@ export const Schale = {
   },
   schaleZahl() { const T = this.spiel.s.teile, l = T.map((_, i) => i).filter(i => T[i].a && !T[i].s), z = { alle: l.length, rand: 0 }; for (const i of l) { if (this.passt(i, "rand")) z.rand++; const f = this.farben().von[i]; z[f] = (z[f] || 0) + 1; } return z; },
   setzeSieb(w) {
-    const da = this.schaleAn(), ganz = this.istGanz(); this.sieb = w; this.rollen = 0; this.schwungrad = null; this.schaleNeu();
+    const da = this.schaleAn(), ganz = this.folgt; this.sieb = w; this.rollen = 0; this.schwungrad = null; this.schaleNeu();
     if (da !== this.schaleAn()) { this.melde("schale"); if (ganz) this.einpassen(); } else if (da) this.melde("sieb"); this.alt = true; this.neu();
   },
   rolleBis() { const m = this.schaleMass(); return Math.max(0, Math.ceil(this.inhalt().length / m.n) * m.q + 14 - (m.seite ? m.h : m.b)); },
@@ -90,7 +90,7 @@ export const Schale = {
   nimm(w, p) {
     const t = this.spiel.s.teile[w.i], [x, y] = this.welt(p.x, p.y), gross = this.spiel.form.u * this.v.k; this.merke(); t.a = false; t.s = 0; this.schaleNeu();
     // Kleine Teile schweben über dem Finger, sonst sähe man sie nicht
-    t.x = x; t.y = y - (w.finger && gross < 64 ? gross / 2 + 34 : 0) / this.v.k; this.greife(w.i, p, true); this.halt.innen = false; this.ziehe();
+    t.x = x; t.y = y - (w.finger && gross < 64 ? gross / 2 + 34 : 0) / this.v.k; this.greife(w.i, p, true); this.halt.innen = false; this.halt.neu = true; this.ziehe();
   },
   schaleHoch(e) {
     const w = this.wisch; if (e.pointerId === w.id) {

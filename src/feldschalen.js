@@ -14,7 +14,7 @@ export const Feldschalen = {
 
   // ---------- Ändern ----------
   aendere(tun) {
-    if (this.halt || this.film) return; const vor = JSON.stringify(this.spiel.s.tisch), da = this.schaleAn(), ganz = this.istGanz(); this.merke(); const e = tun(); this.schaleNeu(); this.schritt();
+    if (this.halt || this.film) return; const vor = JSON.stringify(this.spiel.s.tisch), da = this.schaleAn(), ganz = this.folgt; this.merke(); const e = tun(); this.schaleNeu(); this.schritt();
     if (da !== this.schaleAn()) this.melde("schale"); if (ganz || vor !== JSON.stringify(this.spiel.s.tisch)) this.einpassen(); this.alt = true; this.neu(); this.melde("stand"); return e;
   },
   baueSchale() { const l = this.schalen(), zahl = FARBEN.map((_, i) => l.filter(q => q.farbe === i).length), id = l.reduce((m, q) => Math.max(m, q.id), 0) + 1; return this.spiel.neueSchale(this.nameNeu?.(id) || String(id), zahl.indexOf(Math.min(...zahl)), this.seiten); },
@@ -49,7 +49,9 @@ export const Feldschalen = {
   feldRunter(e, p, q) { const [x, y] = this.welt(p.x, p.y); this.modus = "feld"; this.feld = { id: e.pointerId, q, x: p.x, y: p.y, dx: q.x - x, dy: q.y - y, zieht: false }; },
   feldBewegt(e, p) {
     const f = this.feld; if (e.pointerId !== f.id) return; if (!f.zieht) { if (Math.hypot(p.x - f.x, p.y - f.y) < 9) return; f.zieht = true; this.merke(); this.alt = true; }
-    const [x, y] = this.welt(p.x, p.y), t = this.spiel.s.tisch, r = this.spiel.schaleWelt() / 2; f.q.x = klemme(x + f.dx, t.x0 + r, t.x1 - r); f.q.y = klemme(y + f.dy, t.y0 + r, t.y1 - r); f.q.frei = true; this.neu();
+    const [x, y] = this.welt(p.x, p.y), t = f.flaeche ||= this.flaeche(), g = this.spiel.schaleWelt(), z = 14 / this.passK;
+    // Rand der Schale, Schild und Anzahl bleiben sichtbar
+    f.q.x = klemme(x + f.dx, t.x0 + 0.56 * g, t.x1 - 0.56 * g); f.q.y = klemme(y + f.dy, t.y0 + Math.max(0.42 * g, 0.32 * g + z), t.y1 - 0.4 * g - z); f.q.frei = true; this.neu();
   },
   feldHoch(e) { const f = this.feld; if (e.pointerId === f.id) { this.feld = null; this.modus = "warten"; if (f.zieht) { this.schritt(); this.alt = true; this.melde("stand"); } else if (e.type === "pointerup") this.setzeSieb(this.offen() === f.q.id ? "alle" : "s" + f.q.id); } if (!this.zeiger.size) this.modus = null; this.neu(); },
 

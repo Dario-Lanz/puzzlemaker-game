@@ -1,5 +1,5 @@
 // Alle Texte an einer Stelle. Für Englisch einen Block „en“ mit denselben Schlüsseln ergänzen.
-export const VERSION = "1.3.0";
+export const VERSION = "1.3.1";
 const TEXTE = {
   de: {
     name: "Puzzle Maker", start: "Mach aus deinem Foto ein Puzzle", fotoWaehlen: "Foto wählen", fotoInfo: "Aus der Mediathek oder mit der Kamera", beispiele: "Oder ein Beispielbild",
