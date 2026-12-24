@@ -38,6 +38,20 @@ export class Spiel {
   drehe(l, viertel, px, py) {
     for (const i of l) { const t = this.s.teile[i], [x, y] = dreh(viertel, t.x - px, t.y - py); t.x = px + x; t.y = py + y; t.r = (((t.r + viertel) % 4) + 4) % 4; }
   }
+  // Randteile legen sich mit ihrer geraden Kante an die Linie des Rahmens, Ecken an beide.
+  // Das verrät nicht, ob die Stelle stimmt: Es zählt nur, dass die gerade Kante nach außen zeigt.
+  schmiege(l, tol) {
+    const { B, H, spalten, zeilen, teile: T } = this.s, F = this.form.teile, u = this.form.u; let mx = null, my = null; if (T[l[0]].fest || T[l[0]].a || T[l[0]].v) return false;
+    for (const i of l) {
+      const t = T[i], f = F[i], s = i % spalten, z = Math.floor(i / spalten);
+      if (t.x < -u * 0.6 || t.y < -u * 0.6 || t.x > B + u * 0.6 || t.y > H + u * 0.6) continue;
+      for (const [da, x, y] of [[s === 0, -f.hx, 0], [s === spalten - 1, B - f.hx, 0], [z === 0, 0, -f.hy], [z === zeilen - 1, 0, H - f.hy]]) {
+        if (!da) continue; const [kx, ky] = dreh(t.r, x, y), quer = Math.abs(kx) > Math.abs(ky), d = quer ? (kx < 0 ? 0 : B) - t.x - kx : (ky < 0 ? 0 : H) - t.y - ky;
+        if (Math.abs(d) > tol) continue; if (quer) { if (mx === null || Math.abs(d) < Math.abs(mx)) mx = d; } else if (my === null || Math.abs(d) < Math.abs(my)) my = d;
+      }
+    }
+    if (mx === null && my === null) return false; this.verschiebe(l, mx || 0, my || 0); return true;
+  }
   // Nach dem Loslassen: einrasten. Liefert die beteiligten Teile oder null.
   raste(g, naehe = NAEHE.normal) {
     if (this.s.teile[this.gruppe(g)[0]].a) return null;
@@ -102,19 +116,51 @@ export class Spiel {
   inSchale() {
     const { B, H, teile: T } = this.s, l = Math.max(B, H), m = Math.max(0.05 * l, Math.min(0.11 * l, 1.1 * this.form.u)), q = this.s.tisch = { x0: -m, y0: -m, x1: B + m, y1: H + m }, hinein = []; this.s.schale = true;
     for (const g of this.gruppen().values()) {
-      if (T[g[0]].fest) continue; if (g.length === 1) { Object.assign(T[g[0]], { a: true, v: false, w: 0, x: B / 2, y: H / 2 }); hinein.push(g[0]); continue; }
+      if (T[g[0]].fest || T[g[0]].s && T[g[0]].a) continue; if (g.length === 1) { this.legeInSchale(g[0], 0); hinein.push(g[0]); continue; }
       const k = this.kasten(g); this.verschiebe(g, Math.max(q.x0 - k.x0, Math.min(q.x1 - k.x1, 0)), Math.max(q.y0 - k.y0, Math.min(q.y1 - k.y1, 0)));
     }
     return hinein;
   }
-  ausSchale() { this.s.schale = false; for (const t of this.s.teile) if (t.a) t.a = false; }
+  // Teile in eigenen Schalen (s) bleiben, wo sie sind
+  ausSchale() { this.s.schale = false; for (const t of this.s.teile) if (t.a && !t.s) t.a = false; }
+  // ---------- Eigene Schalen ----------
+  neueSchale(name, farbe, seiten) { const l = this.s.schalen ||= [], id = l.reduce((m, q) => Math.max(m, q.id), 0) + 1; l.push({ id, name, farbe, x: 0, y: 0 }); this.ordneSchalen(seiten); return id; }
+  legeInSchale(i, id) { const { B, H } = this.s; Object.assign(this.s.teile[i], { a: true, s: id || 0, v: false, w: 0, x: B / 2, y: H / 2 }); }
+  // Der Inhalt wird wieder lose: im Streifen oder auf dem Tisch am Platz vom Anfang
+  loescheSchale(id, seiten) {
+    const T = this.s.teile, a = this.s.schale ? null : this.anfang(); this.s.schalen = (this.s.schalen || []).filter(q => q.id !== id); this.ordneSchalen(seiten); const q = this.s.basis;
+    T.forEach((t, i) => { if (t.s !== id) return; t.s = 0; if (!a) return; const u = a.teile[i], r = this.form.u * 0.6; Object.assign(t, { a: false, w: u.w, x: Math.max(q.x0 + r, Math.min(q.x1 - r, u.x)), y: Math.max(q.y0 + r, Math.min(q.y1 - r, u.y)), z: ++this.hoch }); });
+  }
+  // Größe einer Schale auf dem Tisch, von ordneSchalen festgelegt
+  schaleWelt() { const q = this.s.basis || this.s.tisch; return (this.s.fach || 0.157 * Math.sqrt((q.x1 - q.x0) * (q.y1 - q.y0))) / 1.12; }
+  // Schalen stehen in Reihen unter oder rechts neben den Teilen, je nachdem, wobei alles größer bleibt. Der Tisch wächst mit.
+  ordneSchalen(seiten = this.s.seiten || 1.4) {
+    const s = this.s, l = s.schalen || []; if (s.schale) return; const b = s.basis ||= { ...s.tisch }; if (!l.length) { s.tisch = { ...b }; return; }
+    const w = b.x1 - b.x0, h = b.y1 - b.y0, [fb, fh] = this.sicht || [seiten * 800, 800], gut = q => Math.min(fb / (q.x1 - q.x0), fh / (q.y1 - q.y0));
+    // Alle Reihenlängen unter und neben den Teilen durchrechnen, die mit dem größten Tisch gewinnt.
+    // Jede Schale bekommt dabei möglichst 80 Bildpunkte Platz, bei sehr vielen weniger.
+    const ziel = Math.min(80, Math.sqrt(0.45 * fb * fh / l.length)), lege = (u, n) => {
+      let g = 0.157 * Math.sqrt(w * h), q, k; for (let r = 0; r < 20; r++) { const d = Math.ceil(l.length / n) * g, mehr = Math.max(0, n * g - (u ? w : h)) / 2; q = u ? { x0: b.x0 - mehr, x1: b.x1 + mehr, y0: b.y0, y1: b.y1 + d } : { x0: b.x0, x1: b.x1 + d, y0: b.y0 - mehr, y1: b.y1 + mehr }; k = gut(q); if (ziel / k <= g * 1.005) break; g = Math.min(ziel / k, 2 * Math.max(w, h)); }
+      return { u, g, n, q, k };
+    };
+    let best = null; for (let n = 1; n <= l.length; n++) for (const u of [true, false]) { const x = lege(u, n); if (!best || x.k > best.k * 1.001) best = x; }
+    const { u, g, n, q } = best, r = g / 2; s.tisch = q; s.fach = g;
+    l.forEach((e, i) => {
+      if (e.frei) { e.x = Math.max(q.x0 + r, Math.min(q.x1 - r, e.x)); e.y = Math.max(q.y0 + r, Math.min(q.y1 - r, e.y)); return; }
+      const reihe = Math.floor(i / n), m = Math.min(n, l.length - reihe * n), lang = (i % n - (m - 1) / 2) * Math.min(g * 1.25, Math.max(g, (u ? w : h) / n)), quer = (reihe + 0.5) * g; [e.x, e.y] = u ? [(b.x0 + b.x1) / 2 + lang, b.y1 + quer] : [b.x1 + quer, (b.y0 + b.y1) / 2 + lang];
+    });
+  }
+  // Alle Schalen zurück in die Reihe, nachdem sich der Tisch geändert hat
+  tischNeu(q, seiten) { this.s.basis = { ...q }; this.s.tisch = { ...q }; for (const e of this.s.schalen || []) e.frei = false; this.ordneSchalen(seiten); }
+  // Dieselbe Unordnung wie am Anfang, aus dem Startwert
+  anfang() { const { B, H, spalten, zeilen, startwert, drehen, seiten } = this.s; return new Spiel({ B, H, spalten, zeilen, startwert, drehen, seiten }).s; }
   // Lose Teile zurück an ihre Plätze vom Anfang. Der Startwert liefert dieselbe Unordnung noch einmal.
   // Gewendet, gedreht und verbunden bleibt, was schon gewendet, gedreht und verbunden ist.
-  unordnen() {
-    const { B, H, spalten, zeilen, startwert, drehen, seiten, teile: T } = this.s, a = new Spiel({ B, H, spalten, zeilen, startwert, drehen, seiten }).s, q = a.tisch, grosse = [], kleine = [];
-    this.s.tisch = q; this.ausSchale();
+  unordnen(seiten) {
+    const { B, H, teile: T } = this.s, a = this.anfang(), q = a.tisch, grosse = [], kleine = [];
+    this.ausSchale(); this.tischNeu(q, seiten);
     for (const l of this.gruppen().values()) {
-      if (T[l[0]].fest) continue;
+      if (T[l[0]].fest || T[l[0]].a) continue;
       if (l.length === 1) { const t = T[l[0]], u = a.teile[l[0]]; t.x = u.x; t.y = u.y; t.w = u.w; kleine.push(l[0]); continue; }
       // Verbundene Teile: an den Platz eines ihrer Teile, sofern der Rahmen frei bleibt, sonst liegen lassen
       grosse.push(l); const k = this.kasten(l), auf = (x, y) => [Math.max(q.x0 - k.x0, Math.min(q.x1 - k.x1, x)), Math.max(q.y0 - k.y0, Math.min(q.y1 - k.y1, y))];
@@ -128,7 +174,7 @@ export class Spiel {
   verteile(seiten, art, z = zufall((this.s.startwert + this.hoch) >>> 0)) {
     const { B, H } = this.s, F = this.form, T = this.s.teile, platz = 2 * (Math.max(F.cb, F.ch) / 2 + F.ueber) * 1.01, luft = 0.25 * F.u;
     this.ausSchale(); for (const t of T) t.w = 0;
-    const lose = [...this.gruppen().values()].filter(l => !T[l[0]].fest).map(l => ({ l, k: this.kasten(l), rand: l.some(i => F.teile[i].rand), zufall: z() }));
+    const lose = [...this.gruppen().values()].filter(l => !T[l[0]].fest && !T[l[0]].a).map(l => ({ l, k: this.kasten(l), rand: l.some(i => F.teile[i].rand), zufall: z() }));
     const mx = Math.max(1, Math.floor((B + 2 * luft) / platz)), my = Math.max(1, Math.floor((H + 2 * luft) / platz));
     // Alle Tischgrößen mit genug Plätzen, die mit den größten Teilen auf dem Bildschirm zuerst
     const tische = [];
@@ -158,7 +204,7 @@ export class Spiel {
       }
       if (!alle) continue;
       for (const [l, dx, dy] of ziel) this.verschiebe(l, dx, dy);
-      this.s.tisch = { x0: X[0], y0: Y[0], x1: X[nx], y1: Y[ny] };
+      this.tischNeu({ x0: X[0], y0: Y[0], x1: X[nx], y1: Y[ny] }, seiten);
       return;
     }
   }

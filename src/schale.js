@@ -20,7 +20,8 @@ export function farbgruppen(rgb, k = 6) {
 }
 
 export const Schale = {
-  schaleAn() { return !!this.spiel?.s.schale && !this.film; },
+  // Sichtbar in der Ansicht am Rand und solange eine eigene Schale geöffnet ist
+  schaleAn() { return !this.film && !!this.spiel && (!!this.spiel.s.schale || !!this.offen()); },
   schaleNeu() { this.liste = null; },
   // Lage des Streifens in Bildschirmpunkten. q Kantenlänge eines Fachs, n Fächer nebeneinander
   schaleMass() {
@@ -28,20 +29,23 @@ export const Schale = {
     if (seite) { const n = 2, b = n * q + 14 + sicher, y = o + (this.auswahlHoehe?.() || 0); return { seite, q, n, x: this.b - b, y, b, h: Math.max(q, this.h - u - y) }; }
     const n = this.h > 700 ? 2 : 1, h = n * q + 14 + (u ? 0 : 10); return { seite, q, n, x: 0, y: this.h - u - h, b: this.b, h };
   },
-  inSchale(p) { if (!this.schaleAn()) return false; const m = this.schaleMass(); return m.seite ? p.x >= m.x : p.y >= m.y; },
+  inSchale(p) { if (!this.schaleAn()) return false; const m = this.schaleMass(); return p.x >= m.x && p.y >= m.y; },
   farben() {
     if (this.farbBild === this.bild) return this.farbe; const { spalten: s, zeilen: z } = this.spiel.s, l = document.createElement("canvas"), c = l.getContext("2d", { willReadFrequently: true });
     l.width = s * 6; l.height = z * 6; c.imageSmoothingQuality = "high"; c.drawImage(this.bild, 0, 0, l.width, l.height); const d = c.getImageData(0, 0, l.width, l.height).data;
     const rgb = this.spiel.s.teile.map((_, i) => { const x0 = i % s * 6, y0 = Math.floor(i / s) * 6, m = [0, 0, 0]; for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) for (let k = 0; k < 3; k++) m[k] += d[((y0 + y) * l.width + x0 + x) * 4 + k] / 36; return m; });
     this.farbBild = this.bild; return this.farbe = farbgruppen(rgb);
   },
-  passt(i, sieb) { return sieb === "alle" || (sieb === "rand" ? this.spiel.form.teile[i].rand : this.farben().von[i] === +sieb); },
+  passt(i, sieb) { const s = this.spiel.s.teile[i].s || 0; if (s || sieb[0] === "s") return sieb === "s" + s; return sieb === "alle" || (sieb === "rand" ? this.spiel.form.teile[i].rand : this.farben().von[i] === +sieb); },
   inhalt() {
     if (this.liste) return this.liste; const T = this.spiel.s.teile, f = this.farben().von, z = zufall(this.spiel.s.startwert + 77), los = T.map(() => z());
     return this.liste = T.map((_, i) => i).filter(i => T[i].a && this.passt(i, this.sieb)).sort((a, b) => f[a] - f[b] || los[a] - los[b]);
   },
-  schaleZahl() { const T = this.spiel.s.teile, l = T.map((_, i) => i).filter(i => T[i].a), z = { alle: l.length, rand: 0 }; for (const i of l) { if (this.passt(i, "rand")) z.rand++; const f = this.farben().von[i]; z[f] = (z[f] || 0) + 1; } return z; },
-  setzeSieb(w) { this.sieb = w; this.rollen = 0; this.schwungrad = null; this.schaleNeu(); this.neu(); },
+  schaleZahl() { const T = this.spiel.s.teile, l = T.map((_, i) => i).filter(i => T[i].a && !T[i].s), z = { alle: l.length, rand: 0 }; for (const i of l) { if (this.passt(i, "rand")) z.rand++; const f = this.farben().von[i]; z[f] = (z[f] || 0) + 1; } return z; },
+  setzeSieb(w) {
+    const da = this.schaleAn(), ganz = this.istGanz(); this.sieb = w; this.rollen = 0; this.schwungrad = null; this.schaleNeu();
+    if (da !== this.schaleAn()) { this.melde("schale"); if (ganz) this.einpassen(); } else if (da) this.melde("sieb"); this.alt = true; this.neu();
+  },
   rolleBis() { const m = this.schaleMass(); return Math.max(0, Math.ceil(this.inhalt().length / m.n) * m.q + 14 - (m.seite ? m.h : m.b)); },
   rolle(x) { this.rollen = klemme(x, 0, this.rolleBis()); this.neu(); },
   fach(j, m = this.schaleMass()) { const lang = 7 + (Math.floor(j / m.n) + 0.5) * m.q - this.rollen, quer = 7 + (j % m.n + 0.5) * m.q; return m.seite ? [m.x + quer, m.y + lang] : [m.x + lang, m.y + quer]; },
@@ -66,7 +70,7 @@ export const Schale = {
   },
   // Lose Teile wandern in die Schale, mit dem Bild nach oben. Verbundene bleiben auf dem Tisch.
   setzeSchale(an) {
-    if (this.halt || this.film || an === this.schaleAn()) return; if (!an) return this.ordne("unordnung");
+    if (this.halt || this.film || an === !!this.spiel.s.schale) return; if (!an) return this.ordne("unordnung");
     const S = this.spiel, s = S.s, T = s.teile, alt = this.v, von = T.map(t => [alt.x + t.x * alt.k, alt.y + t.y * alt.k, t.r * Math.PI / 2 + t.w]); this.merke(); const hinein = S.inSchale();
     this.nurRand = false; this.sieb = "alle"; this.rollen = 0; this.schaleNeu(); this.schritt(); this.melde("schale"); if (!this.wenigBewegung) this.flug = { hinein, orte: von, k: alt.k, t: performance.now(), dauer: 620 }; this.einpassen(); this.melde("stand");
   },
@@ -84,19 +88,18 @@ export const Schale = {
     const t = performance.now(); if (w.letzt && t > w.letzt[1]) w.v = w.v * 0.6 + 0.4 * (w.letzt[0] - lang) / (t - w.letzt[1]); w.letzt = [lang, t]; this.rolle(w.rollen - (lang - w.ab));
   },
   nimm(w, p) {
-    const t = this.spiel.s.teile[w.i], [x, y] = this.welt(p.x, p.y), gross = this.spiel.form.u * this.v.k; this.merke(); t.a = false; this.schaleNeu();
+    const t = this.spiel.s.teile[w.i], [x, y] = this.welt(p.x, p.y), gross = this.spiel.form.u * this.v.k; this.merke(); t.a = false; t.s = 0; this.schaleNeu();
     // Kleine Teile schweben über dem Finger, sonst sähe man sie nicht
     t.x = x; t.y = y - (w.finger && gross < 64 ? gross / 2 + 34 : 0) / this.v.k; this.greife(w.i, p, true); this.halt.innen = false; this.ziehe();
   },
   schaleHoch(e) {
     const w = this.wisch; if (e.pointerId === w.id) {
       if (w.art === "rollen") { if (performance.now() - w.letzt[1] < 60 && Math.abs(w.v) > 0.12) this.schwungrad = { v: klemme(w.v, -5, 5), t: performance.now() }; }
+      else if (w.i >= 0 && this.sammelt && !this.offen() && performance.now() - w.t < 450) { const [x, y] = this.fach(this.inhalt().indexOf(w.i)); this.einsammeln(w.i, [x, y, this.schaleGroesse(this.schaleMass())]); }
       else if (w.i >= 0 && performance.now() - w.t < 350) { const z = performance.now(); if (this.tipp?.s === w.i && z - this.tipp.t < 420) { this.tipp = null; this.merke(); const t = this.spiel.s.teile[w.i]; t.r = (t.r + 1) % 4; this.abschluss(); } else this.tipp = { s: w.i, t: z }; }
       this.modus = "warten";
     }
     if (!this.zeiger.size) this.modus = null; this.neu();
   },
   rolleAus(t) { const r = this.schwungrad; if (!r) return; const d = klemme(t - r.t, 0, 50); r.t = t; const vor = this.rollen; this.rolle(this.rollen + r.v * d); r.v *= Math.exp(-d / 330); if (Math.abs(r.v) < 0.02 || d && this.rollen === vor) this.schwungrad = null; else this.neu(); },
-  // Losgelassen über der Schale: Teil kommt zurück hinein
-  zurSchale() { const h = this.halt, { B, H } = this.spiel.s; Object.assign(this.spiel.s.teile[h.i], { a: true, v: false, w: 0, x: B / 2, y: H / 2 }); this.halt = null; this.schaleNeu(); this.abschluss(); },
 };

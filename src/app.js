@@ -1,6 +1,7 @@
 import { t, VERSION } from "./texte.js";
 import { ANZAHLEN, KLEINST, GROESST, raster, zerlege, naehtePfad, zeichnePfad } from "./formen.js";
 import { Spiel } from "./spiel.js";
+import { FARBEN } from "./feldschalen.js";
 import { Tisch } from "./tisch.js";
 import * as speicher from "./speicher.js";
 import { einst, setze } from "./speicher.js";
@@ -10,7 +11,7 @@ import { muster } from "./unterlagen.js";
 
 const $ = id => document.getElementById(id);
 const FOTO_MAX = 2400, BILD_MAX = 2400;
-const P = { foto: '<rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.6"/><path d="M8 6l1.4-2.4h5.2L16 6"/>', menue: '<path d="M4 7h16M4 12h16M4 17h16"/>', auge: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', rand: '<rect x="3" y="3" width="18" height="18" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/>', nurRand: '<path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><path d="M8.5 12h7"/>', ordnen: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>', alles: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="2"/>', frage: '<circle cx="12" cy="12" r="9"/><path d="M9.3 9.4a2.8 2.8 0 1 1 3.9 2.6c-.8.4-1.2.9-1.2 1.9M12 17v.1"/>', regler: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>', spaeter: '<path d="M6 4h12v16l-6-4.5L6 20z"/>', weg: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', kreuz: '<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>', weiter: '<path d="M8 5l11 7-11 7z"/>', laden: '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>', zurueck: '<path d="M15 5l-7 7 7 7"/>', bild: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M4 18l5.5-5 3.5 3 3-2.5 4.5 4"/>', schale: '<path d="M3 12h18l-2 7a2 2 0 0 1-2 1.5H7A2 2 0 0 1 5 19z"/><rect x="6" y="4" width="5" height="5" rx="1" transform="rotate(-12 8.5 6.5)"/><rect x="13.5" y="3.5" width="5" height="5" rx="1" transform="rotate(16 16 6)"/>', unordnung: '<rect x="3" y="4" width="7" height="7" rx="1.5" transform="rotate(-18 6.5 7.5)"/><rect x="14" y="3" width="7" height="7" rx="1.5" transform="rotate(24 17.5 6.5)"/><rect x="4" y="14" width="7" height="7" rx="1.5" transform="rotate(32 7.5 17.5)"/><rect x="14" y="13.5" width="7" height="7" rx="1.5" transform="rotate(-10 17.5 17)"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', undo: '<path d="M8 5L4 9l4 4"/><path d="M4 9h10a5.5 5.5 0 0 1 0 11H9"/>', redo: '<path d="M16 5l4 4-4 4"/><path d="M20 9H10a5.5 5.5 0 0 0 0 11h5"/>', tisch: '<path d="M3 8h18M5 8v11M19 8v11M3 8l3-4h12l3 4"/>' };
+const P = { foto: '<rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.6"/><path d="M8 6l1.4-2.4h5.2L16 6"/>', menue: '<path d="M4 7h16M4 12h16M4 17h16"/>', auge: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', rand: '<rect x="3" y="3" width="18" height="18" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/>', nurRand: '<path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><path d="M8.5 12h7"/>', ordnen: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>', alles: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="2"/>', frage: '<circle cx="12" cy="12" r="9"/><path d="M9.3 9.4a2.8 2.8 0 1 1 3.9 2.6c-.8.4-1.2.9-1.2 1.9M12 17v.1"/>', regler: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>', spaeter: '<path d="M6 4h12v16l-6-4.5L6 20z"/>', weg: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', kreuz: '<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>', weiter: '<path d="M8 5l11 7-11 7z"/>', laden: '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>', zurueck: '<path d="M15 5l-7 7 7 7"/>', bild: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M4 18l5.5-5 3.5 3 3-2.5 4.5 4"/>', schale: '<path d="M3 12h18l-2 7a2 2 0 0 1-2 1.5H7A2 2 0 0 1 5 19z"/><rect x="6" y="4" width="5" height="5" rx="1" transform="rotate(-12 8.5 6.5)"/><rect x="13.5" y="3.5" width="5" height="5" rx="1" transform="rotate(16 16 6)"/>', unordnung: '<rect x="3" y="4" width="7" height="7" rx="1.5" transform="rotate(-18 6.5 7.5)"/><rect x="14" y="3" width="7" height="7" rx="1.5" transform="rotate(24 17.5 6.5)"/><rect x="4" y="14" width="7" height="7" rx="1.5" transform="rotate(32 7.5 17.5)"/><rect x="14" y="13.5" width="7" height="7" rx="1.5" transform="rotate(-10 17.5 17)"/>', plus: '<path d="M12 5v14M5 12h14"/>', amRand: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16M18 8v.1M18 12v.1M18 16v.1"/>', aufTisch: '<rect x="3" y="4" width="18" height="16" rx="2"/><rect x="9" y="7" width="6" height="5"/><ellipse cx="8" cy="16.2" rx="2.2" ry="1.4"/><ellipse cx="16" cy="16.2" rx="2.2" ry="1.4"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', undo: '<path d="M8 5L4 9l4 4"/><path d="M4 9h10a5.5 5.5 0 0 1 0 11H9"/>', redo: '<path d="M16 5l4 4-4 4"/><path d="M20 9H10a5.5 5.5 0 0 0 0 11h5"/>', tisch: '<path d="M3 8h18M5 8v11M19 8v11M3 8l3-4h12l3 4"/>' };
 const bild = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
 const leinwand = (b, h) => { const c = document.createElement("canvas"); c.width = Math.round(b); c.height = Math.round(h); return c; };
 
@@ -106,20 +107,45 @@ function teileInfo() {
 // ---------- Puzzle ----------
 function leiste() {
   const b = (a, s, k, an) => `<button data-a="${a}"${an === undefined ? "" : ` aria-pressed="${an}"`}>${bild(s)}${t(k)}</button>`, f = jetzt?.spiel.fertig();
-  $("leiste").innerHTML = `${b("menue", "menue", "menue")}${f ? "" : b("schrittZurueck", "undo", "schrittZurueck") + b("schrittVor", "redo", "schrittVor")}<div id="stand"></div>${f ? "" : `<div id="hilfen">${b("vorlage", "bild", "vorlage", einst.vorlage.an)}${b("vorschau", "auge", "vorschau", tisch.vorschau)}${randKnopf() ? b("nurRand", "nurRand", "nurRand", tisch.nurRand) : ""}${b("schale", "schale", "schale", tisch.schaleAn())}${b("ordnung", "ordnen", "ordnung")}${b("alles", "alles", "alles")}</div>`}`; zaehle(); schritte(); vorlage(); auswahlleiste();
+  $("leiste").innerHTML = `${b("menue", "menue", "menue")}${f ? "" : b("schrittZurueck", "undo", "schrittZurueck") + b("schrittVor", "redo", "schrittVor")}<div id="stand"></div>${f ? "" : `<div id="hilfen">${b("vorlage", "bild", "vorlage", einst.vorlage.an)}${b("vorschau", "auge", "vorschau", tisch.vorschau)}${randKnopf() ? b("nurRand", "nurRand", "nurRand", tisch.nurRand) : ""}${b("schalen", "schale", "schalen")}${b("ordnung", "ordnen", "ordnung")}${b("alles", "alles", "alles")}</div>`}`; zaehle(); schritte(); vorlage(); auswahlleiste();
 }
-const randKnopf = () => !jetzt.spiel.randFertig() && !tisch.schaleAn();
+const randKnopf = () => !jetzt.spiel.randFertig() && !jetzt.spiel.s.schale;
 // ---------- Schale: Auswahl nach Rand und Farben ----------
 tisch.auswahlHoehe = () => $("schale").offsetHeight;
 tisch.sicher = () => $("schale").classList.contains("seite") ? parseFloat(getComputedStyle($("schale")).paddingRight) - 8 || 0 : 0;
+tisch.nameNeu = id => t("schaleName", id);
+// Über welchem Knopf schwebt der Finger? Eigene Schale, "neu", "da" für die übrige Leiste, null daneben
+tisch.knopfUnter = p => {
+  const e = document.elementFromPoint(p.x, p.y), k = e?.closest("#schale"); if (!k) return null; const q = k.querySelector(".eigen");
+  // Lange Reihe wandert mit, wenn ein Teil an ihr Ende gehalten wird
+  if (q && e.closest(".eigen")) { const r = q.getBoundingClientRect(), v = p.x < r.left + 36 ? -7 : p.x > r.right - 36 ? 7 : 0, vor = q.scrollLeft; if (v) q.scrollLeft += v; if (q.scrollLeft !== vor) tisch.neu(); }
+  const b = e.closest("button"); return b?.dataset.a === "schaleNeu" ? "neu" : /^s\d+$/.test(b?.dataset.w || "") ? +b.dataset.w.slice(1) : b?.dataset.w ? 0 : "da";
+};
+tisch.knopfOrt = id => { const r = $("schale").querySelector(`[data-w=s${id}]`)?.getBoundingClientRect(); return r && [r.left + r.width / 2, r.top + r.height / 2]; };
+let leisteStand = "";
 function auswahlleiste() {
-  const k = $("schale"), an = tisch.schaleAn(); k.hidden = !an; if (!an) return; if ($("vorschlag")) $("vorschlag").hidden = true;
-  const z = tisch.schaleZahl(); if (tisch.sieb !== "alle" && !z[tisch.sieb]) tisch.setzeSieb("alle");
-  k.classList.toggle("seite", tisch.b > tisch.h * 1.05); const d = (w, x, name = "") => `<button data-a="sieb" data-w="${w}" aria-pressed="${tisch.sieb === String(w)}"${name ? ` class="farbe" aria-label="${name}"` : ""}>${x}</button>`;
-  k.innerHTML = d("alle", `${t("alle")} <small>${z.alle}</small>`) + (z.rand ? d("rand", `${t("nurRandKurz")} <small>${z.rand}</small>`) : "") + tisch.farben().farben.map((f, i) => z[i] ? d(i, "<i></i>", t("farbe", i + 1, z[i])) : "").join("");
-  // Farben einzeln setzen, die Sicherheitsregel der Seite verbietet style im HTML
+  const k = $("schale"), an = tisch.schaleAn(), s = jetzt?.spiel?.s; k.hidden = !an; if (!an) { leisteStand = ""; return; } $("vorschlag").hidden = true;
+  const z = tisch.schaleZahl(), w = tisch.sieb, offen = tisch.offen(); if (!offen && w !== "alle" && !z[w]) { tisch.sieb = "alle"; tisch.schaleNeu(); }
+  const seite = tisch.b > tisch.h * 1.05, zahl = tisch.zaehleSchalen(), l = tisch.schalen(), stand = JSON.stringify([z, zahl, l, tisch.sieb, tisch.sammelt, seite, tisch.b, tisch.h, s.schale]); if (stand === leisteStand) return; leisteStand = stand;
+  const weg = k.querySelector(".eigen")?.scrollLeft || 0, hoch = k.scrollTop, d = (w, x, name = "") => `<button data-a="sieb" data-w="${w}" aria-pressed="${tisch.sieb === String(w)}"${name ? ` class="farbe" aria-label="${name}"` : ""}>${x}</button>`;
+  const sammeln = `<button data-a="sammle" data-id="${offen}" aria-pressed="${tisch.sammelt === offen}">${t("sammeln")}</button>`;
+  k.classList.toggle("seite", seite);
+  k.innerHTML = (offen && !s.schale ? `<div class="offen">${sammeln}<b></b><button data-a="sieb" data-w="alle" class="zu" aria-label="${t("schliessenX")}">${bild("x")}</button></div>` : "")
+    + (s.schale ? `<div class="auto">${offen ? sammeln : ""}${d("alle", `${t("alle")} <small>${z.alle}</small>`)}${z.rand ? d("rand", `${t("nurRandKurz")} <small>${z.rand}</small>`) : ""}${tisch.farben().farben.map((f, i) => z[i] ? d(i, "<i></i>", t("farbe", i + 1, z[i])) : "").join("")}</div><div class="eigen">${l.map(q => `<button data-a="sieb" data-w="s${q.id}" class="eigene" aria-pressed="${offen === q.id}"><i></i><span></span><small>${zahl[q.id] || 0}</small></button>`).join("")}<button data-a="schaleNeu" class="plus" aria-label="${t("schaleNeu")}">${bild("plus")}${l.length ? "" : `<span>${t("schaleNeu")}</span>`}</button></div>` : "");
+  // Farben und Namen einzeln setzen: die Sicherheitsregel verbietet style im HTML, und Namen sind fremder Text
   for (const b of k.querySelectorAll(".farbe")) b.firstChild.style.background = tisch.farben().farben[b.dataset.w];
-  const m = tisch.schaleMass(); Object.assign(k.style, m.seite ? { width: m.b + "px", top: $("leiste").offsetHeight + "px", bottom: "auto" } : { width: "100%", top: "auto", bottom: tisch.h - m.y + "px" });
+  k.querySelectorAll(".eigene").forEach((b, i) => { b.children[0].style.background = FARBEN[l[i].farbe]; b.children[1].textContent = l[i].name; });
+  const kopf = k.querySelector(".offen b"); if (kopf) kopf.textContent = `${tisch.schaleMit(offen).name} ${zahl[offen] || 0}`;
+  if (k.querySelector(".eigen")) k.querySelector(".eigen").scrollLeft = weg; k.scrollTop = hoch;
+  const o = $("leiste").offsetHeight, m = tisch.schaleMass(); Object.assign(k.style, seite ? { width: m.b + "px", top: o + "px", bottom: "auto", maxHeight: (tisch.h - o - tisch.rand()[1]) * 0.5 + "px" } : { width: "100%", top: "auto", bottom: tisch.h - m.y + "px", maxHeight: "none" });
+}
+function zeigeZiel() { for (const b of $("schale").querySelectorAll("[data-w], .plus")) b.classList.toggle("ziel", tisch.ziel === "neu" ? b.classList.contains("plus") : tisch.ziel > 0 && b.dataset.w === "s" + tisch.ziel); }
+function sammelhinweis() { const k = $("sammeln"), q = tisch.sammelt && tisch.schaleMit(tisch.sammelt); k.hidden = !q; if (!q) return; k.innerHTML = `<i></i><p></p><button class="knopf haupt" data-a="sammle" data-id="0">${t("schliessen")}</button>`; k.children[0].style.background = FARBEN[q.farbe]; k.children[1].textContent = t("sammelnInfo", q.name); k.style.top = $("leiste").offsetHeight + 10 + "px"; }
+// Fenster: Ansicht wählen, eigene Schalen verwalten
+function schalenFenster() {
+  const s = jetzt.spiel.s, l = tisch.schalen(), z = tisch.zaehleSchalen(), y = $("fenster").open ? $("fenster").scrollTop : 0, a = (w, an) => `<button data-a="ansicht" data-w="${w}" aria-pressed="${an}">${bild(w === "rand" ? "amRand" : "aufTisch")}${t(w === "rand" ? "amRand" : "aufTisch")}</button>`;
+  fenster(titel("schalen") + `<div class="reihe ansicht">${a("rand", !!s.schale)}${a("tisch", !s.schale)}</div><h3>${t("eigeneSchalen")}</h3>${l.length ? "" : `<p class="leise">${t("schalenLeer")}</p>`}<div class="schalenliste">${l.map(q => `<div><button data-a="faerbe" data-id="${q.id}" class="punktfarbe" aria-label="${t("farbeAendern")}"><i></i></button><input type="text" maxlength="20" autocomplete="off" enterkeyhint="done" data-id="${q.id}" aria-label="${t("nameSchale")}"><span class="leise">${z[q.id] || 0}</span><button data-a="schaleWegFrage" data-id="${q.id}" class="kreuz" aria-label="${t("loeschen")}">${bild("x")}</button></div>`).join("")}</div><button class="knopf" data-a="schaleNeuF">${bild("plus")}${t("schaleNeu")}</button><button class="knopf haupt" data-a="zu">${t("schliessen")}</button>`);
+  $("fenster").querySelectorAll(".schalenliste > div").forEach((d, i) => { d.querySelector("i").style.background = FARBEN[l[i].farbe]; const e = d.querySelector("input"); e.value = l[i].name; e.addEventListener("change", () => { tisch.benenne(l[i].id, e.value); e.value = tisch.schaleMit(l[i].id)?.name || ""; sammelhinweis(); }); e.addEventListener("keydown", x => { if (x.key === "Enter") e.blur(); }); }); $("fenster").scrollTop = y;
 }
 // Bei sehr kleinen Teilen die Schale anbieten
 function schlageVor() {
@@ -158,7 +184,7 @@ function zaehle() { if ($("stand") && jetzt) $("stand").textContent = t("fortsch
 async function generiere() {
   const p = passform(), k = p.k0 * schnitt.z, b = p.b / k, h = p.h / k, f = Math.min(schnitt.teile > 300 ? BILD_MAX : 2000, Math.max(schnitt.teile > 300 ? 2000 : 1200, b, h)) / Math.max(b, h), l = leinwand(b * f, h * f), c = l.getContext("2d");
   c.imageSmoothingQuality = "high"; c.drawImage(foto, schnitt.x - b / 2, schnitt.y - h / 2, b, h, 0, 0, l.width, l.height);
-  const s = schnitt; foto = schnitt = null; const id = `${Date.now()}-${s.startwert}`; jetzt = { id, spiel: null }; zeige("puzzle"); $("vorschlag").hidden = true; $("puzzle").classList.add("film"); $("geschafft").hidden = true;
+  const s = schnitt; foto = schnitt = null; const id = `${Date.now()}-${s.startwert}`; jetzt = { id, spiel: null }; zeige("puzzle"); $("vorschlag").hidden = $("sammeln").hidden = true; $("puzzle").classList.add("film"); $("geschafft").hidden = true;
   $("leiste").innerHTML = `<button>${bild("menue")}${t("menue")}</button><div id="hilfen"><button>${bild("ordnen")}${t("rand")}</button></div>`; tisch.groesse();
   const spiel = new Spiel({ B: l.width, H: l.height, ...raster(l.width, l.height, s.teile), startwert: s.startwert, drehen: s.drehen, seiten: tisch.seiten });
   const kl = leinwand(400, 400 * l.height / l.width), kc = kl.getContext("2d"); kc.imageSmoothingQuality = "high"; kc.drawImage(l, 0, 0, kl.width, kl.height);
@@ -173,7 +199,7 @@ async function sichere() { clearTimeout(spaet); spaet = 0; if (!jetzt?.da) retur
 async function oeffne(id) {
   const e = (await speicher.liste()).find(x => x.id === id), b = e && await speicher.holeBild(id); if (!b) return start();
   const u = URL.createObjectURL(b), i = new Image(); i.src = u; await i.decode(); const l = leinwand(e.stand.B, e.stand.H); l.getContext("2d").drawImage(i, 0, 0, l.width, l.height); URL.revokeObjectURL(u);
-  const spiel = new Spiel(e.stand); jetzt = { id, spiel, klein: e.klein, da: true }; zeige("puzzle"); $("vorschlag").hidden = true; $("puzzle").classList.remove("film"); $("geschafft").hidden = true; tisch.oeffne(spiel, l); leiste(); tisch.einpassen(); schlageVor(); if (spiel.fertig()) { tisch.v = tisch.rahmenSicht(); geschafft(); }
+  const spiel = new Spiel(e.stand); jetzt = { id, spiel, klein: e.klein, da: true }; zeige("puzzle"); $("vorschlag").hidden = $("sammeln").hidden = true; $("puzzle").classList.remove("film"); $("geschafft").hidden = true; tisch.oeffne(spiel, l); leiste(); tisch.einpassen(); schlageVor(); if (spiel.fertig()) { tisch.v = tisch.rahmenSicht(); geschafft(); }
 }
 function geschafft() {
   tisch.vorschau = false; tisch.nurRand = false; leiste(); const g = $("geschafft"); g.hidden = false;
@@ -184,8 +210,12 @@ function melde(art) {
   if (art === "greifen") ton.wecke();
   else if (art === "klick") { if (einst.ton) ton.klick(); }
   else if (art === "sicht") ganz();
+  else if (art === "sieb") auswahlleiste();
+  else if (art === "ziel") zeigeZiel();
+  else if (art === "sammeln") { sammelhinweis(); auswahlleiste(); }
+  else if (art === "verbunden") sage(t("verbunden"));
   else if (art === "schale") { if (jetzt?.spiel) leiste(); }
-  else if (art === "stand") { zaehle(); randPruefen(); if (tisch.schaleAn()) auswahlleiste(); clearTimeout(spaet); spaet = setTimeout(sichere, 250); }
+  else if (art === "stand") { zaehle(); randPruefen(); auswahlleiste(); clearTimeout(spaet); spaet = setTimeout(sichere, 250); }
   else if (art === "schritte") { randPruefen(); schritte(); }
   else if (art === "rand") { leiste(); sage(t("randFertig")); }
   else if (art === "fertig") { geschafft(); sichere(); }
@@ -215,7 +245,9 @@ const TUN = {
   vorlage: () => { setze("vorlage", { ...einst.vorlage, an: !einst.vorlage.an }); leiste(); },
   unterlage: unterlagen, unterlageWahl: e => { setze("unterlage", e.w); tisch.alt = true; tisch.neu(); for (const b of $("fenster").querySelectorAll("[data-w]")) b.setAttribute("aria-pressed", b.dataset.w === e.w); }, schrittZurueck: () => tisch.schrittZurueck(), schrittVor: () => tisch.schrittVor(),
   vorschau: () => { tisch.vorschau = !tisch.vorschau; tisch.alt = true; tisch.neu(); leiste(); }, ordnung, rand: () => { zu(); tisch.ordne("rand"); }, ordnen: () => { zu(); tisch.ordne("ordnen"); }, unordnung: () => { zu(); tisch.ordne("unordnung"); },
-  schale: () => { tisch.setzeSchale(!tisch.schaleAn()); leiste(); }, sieb: e => { tisch.setzeSieb(e.w); auswahlleiste(); }, vorschlagWeg: () => { $("vorschlag").hidden = true; $("vorschlag").dataset.weg = jetzt?.id; }, nurRand: () => { tisch.setzeNurRand(!tisch.nurRand); leiste(); }, alles: () => { if (tisch.istGanz()) sage(t("allesDa")); tisch.einpassen(); },
+  schalen: () => schalenFenster(), schale: () => { tisch.setzeSchale(true); leiste(); }, sieb: e => tisch.setzeSieb(e.w), ansicht: e => { zu(); tisch.setzeSchale(e.w === "rand"); leiste(); },
+  schaleNeu: () => tisch.neueSchale(), schaleNeuF: () => { tisch.neueSchale(); schalenFenster(); }, faerbe: e => { tisch.faerbe(+e.id); schalenFenster(); sammelhinweis(); }, sammle: e => tisch.sammle(tisch.sammelt === +e.id ? 0 : +e.id),
+  schaleWegFrage: e => { if (tisch.zaehleSchalen()[e.id]) frage("schaleWegFrage", "schaleWegInfo", "schaleWeg", e.id); else TUN.schaleWeg(e); }, schaleWeg: e => { tisch.loescheSchale(+e.id); schalenFenster(); }, vorschlagWeg: () => { $("vorschlag").hidden = true; $("vorschlag").dataset.weg = jetzt?.id; }, nurRand: () => { tisch.setzeNurRand(!tisch.nurRand); leiste(); }, alles: () => { if (tisch.istGanz()) sage(t("allesDa")); tisch.einpassen(); },
   fugen: () => { tisch.ohneFugen = !tisch.ohneFugen; tisch.neu(); geschafft(); }, neuLaden: () => location.reload(),
 };
 document.addEventListener("click", e => { const k = e.target.closest("[data-a]"); if (k) TUN[k.dataset.a]?.(k.dataset); });
