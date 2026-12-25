@@ -1,9 +1,9 @@
 // Alle Texte an einer Stelle. Für Englisch einen Block „en“ mit denselben Schlüsseln ergänzen.
-export const VERSION = "1.4.1";
+export const VERSION = "1.5.0";
 const TEXTE = {
   de: {
     name: "Puzzle Maker", start: "Mach aus deinem Foto ein Puzzle", fotoWaehlen: "Foto wählen", fotoInfo: "Aus der Mediathek oder mit der Kamera", beispiele: "Oder ein Beispielbild",
-    bergsee: "Bergsee", ballons: "Ballons", riff: "Korallenriff",
+    papagei: "Papagei", markt: "Marktstand", tulpen: "Tulpenfeld", haeuser: "Bunte Häuser", tiger: "Tiger", falter: "Schmetterling", insel: "Griechische Insel", bruecke: "Brücke bei Nacht", herbstwald: "Herbstwald", boote: "Bunte Boote", bergsee: "Bergsee", ballons: "Ballons", riff: "Korallenriff",
     angefangen: "Deine Puzzles", weiter: "Weiter puzzeln", fertigText: n => `Geschafft, ${n} Teile`, loeschen: "Löschen", loeschenFrage: "Dieses Puzzle löschen?", loeschenInfo: "Bild und Fortschritt werden von diesem Gerät entfernt.", nein: "Nein",
     ausschnitt: "Ausschnitt", ausschnittInfo: "Bild mit dem Finger verschieben, mit zwei Fingern vergrößern", format: "Format", quer: "Quer", hoch: "Hoch", groesse: "Vergrößern",
     teile: "Wie viele Teile?", eigene: "Eigene", eigeneInfo: (a, b) => `Oder eine eigene Zahl von ${a} bis ${b}.`, teileGenau: n => `Ergibt ${n} Teile.`, teileViele: "Die Teile werden klein. Beim Puzzeln kannst du mit zwei Fingern vergrößern.", drehen: "Verdrehte Teile", drehenInfo: "Schwerer: Teile liegen auch auf der Seite oder auf dem Kopf", generieren: "Generieren", zurueck: "Zurück",
@@ -21,7 +21,7 @@ const TEXTE = {
     tasten: mac => `Tasten: ${mac ? "⌘Z zurück, ⇧⌘Z vor" : "Strg+Z zurück, Strg+Y vor"}, V Vorlage, S Schalen, O Ordnen, 0 ganzer Tisch. 1 bis 9 legt das Teil unter dem Zeiger in diese Schale.`, taste: k => `Taste ${k}`, keineSchale: "Diese Schale gibt es noch nicht. Unter „Schalen“ legst du sie an.",
     scrollen: "Scrollen mit Maus oder Trackpad", schiebt: "Verschiebt", zoomt: "Vergrößert", fotoInfoRechner: "Auswählen, hierher ziehen oder einfügen", keinBild: "Das ist kein Bild.", los: "Los geht’s", schliessen: "Fertig",
     geschafft: "Geschafft!", geschafftInfo: n => `Alle ${n} Teile liegen richtig.`, ohneFugen: "Bild ohne Fugen", mitFugen: "Mit Fugen", neu: "Neues Puzzle", randFertig: "Der Rand ist fertig. Jetzt siehst du wieder alle Teile.",
-    fehlerBild: "Dieses Bild lässt sich nicht öffnen. Bitte wähle ein anderes.", fehlerSpeicher: "Der Stand lässt sich gerade nicht speichern. Vielleicht ist der Speicher voll oder ein privates Fenster offen.",
+    fehlerBild: "Dieses Bild lässt sich nicht öffnen. Bitte wähle ein anderes.", fehlerBeispiel: "Dieses Bild ist noch nicht geladen. Dafür brauchst du einmal Internet.", fehlerSpeicher: "Der Stand lässt sich gerade nicht speichern. Vielleicht ist der Speicher voll oder ein privates Fenster offen.",
     privat: "Deine Fotos bleiben auf diesem Gerät.", neueVersion: "Neue Version laden", installieren: "Als App: in Safari auf „Teilen“ und „Zum Home-Bildschirm“ tippen.", urheber: "© 2026 Dario Lanz", version: v => `Version ${v}`,
   },
 };

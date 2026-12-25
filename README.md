@@ -4,7 +4,7 @@ Mach aus deinem eigenen Foto ein Puzzle. Ohne Uhr, ohne Werbung, ohne Anmeldung.
 
 **[Jetzt spielen](https://dario-lanz.github.io/puzzlemaker-game/)**
 
-- Eigenes Foto oder eines von drei Beispielbildern, 6 bis 2000 Teile
+- Eigenes Foto oder eines von 13 Beispielbildern, 6 bis 2000 Teile
 - Mit den Fingern auf iPad und Handy, mit Maus, Trackpad und Tasten am Computer
 - Das Originalbild liegt als verschiebbare Vorlage dabei
 - Schale für viele Teile und kleine Bildschirme, sortiert nach Rand und Farbe
@@ -26,4 +26,4 @@ Fotos und Spielstände bleiben auf deinem Gerät. Die App schickt nichts ab. Die
 
 ## Copyright
 
-© 2026 Dario Lanz. Alle Rechte vorbehalten.
+© 2026 Dario Lanz. Alle Rechte vorbehalten. Ausgenommen sind die zehn Beispielfotos (`assets/foto-*.jpg` und `assets/klein-*.jpg`), sie sind gemeinfrei (CC0).

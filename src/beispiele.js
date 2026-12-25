@@ -69,5 +69,7 @@ function riff(c) {
   for (let i = 0; i < 26; i++) fisch(560 + z() * 480, 330 + z() * 170 + 60 * Math.sin(i), 0.22 + z() * 0.12, 1, "#dff6ff", "#4b8fc0", 0);
   for (let i = 0; i < 120; i++) { const x = z() * B, y = z() * 1000, r = 3 + Math.pow(z(), 3) * 24; c.strokeStyle = "rgba(235,255,255,.7)"; c.lineWidth = 2; c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke(); c.fillStyle = "rgba(255,255,255,.14)"; c.fill(); c.fillStyle = "rgba(255,255,255,.8)"; kreis(c, x - r * 0.35, y - r * 0.35, r * 0.2); }
 }
+// Zehn gemeinfreie Fotos in assets/, Herkunft in doku/BILDQUELLEN.md
+export const FOTOS = ["papagei", "markt", "tulpen", "haeuser", "tiger", "falter", "insel", "bruecke", "herbstwald", "boote"];
 export const BEISPIELE = { bergsee, ballons, riff };
 export function beispiel(name, breite = B) { const l = document.createElement("canvas"); l.width = breite; l.height = breite * H / B; const c = l.getContext("2d"); if (breite === B) BEISPIELE[name](c); else { const g = beispiel(name); c.imageSmoothingQuality = "high"; c.drawImage(g, 0, 0, l.width, l.height); g.width = 1; } return l; }

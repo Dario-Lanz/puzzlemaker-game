@@ -5,7 +5,7 @@ import { FARBEN } from "./feldschalen.js";
 import { Tisch } from "./tisch.js";
 import * as speicher from "./speicher.js";
 import { einst, setze } from "./speicher.js";
-import { BEISPIELE, beispiel } from "./beispiele.js";
+import { BEISPIELE, FOTOS, beispiel } from "./beispiele.js";
 import * as ton from "./ton.js";
 import { muster } from "./unterlagen.js";
 
@@ -48,10 +48,14 @@ async function start() {
     ${neueFassung ? `<button class="knopf" data-a="neuLaden">${bild("laden")}${t("neueVersion")}</button>` : ""}
     <button class="gross" data-a="foto">${bild("foto")}<span><b>${t("fotoWaehlen")}</b><span>${t(amRechner() ? "fotoInfoRechner" : "fotoInfo")}</span></span></button>
     ${l.length ? `<section><h2>${t("angefangen")}</h2><div class="karten">${l.map(e => `<div class="stand"><button class="karte" data-a="oeffne" data-id="${e.id}"><img src="${e.klein}" alt=""><span>${e.fertig ? t("fertigText", e.n) : t("weiter")}</span><span class="leise">${e.fertig ? "" : t("fortschritt", e.gelegt, e.n)}</span></button><button class="weg" data-a="loescheFrage" data-id="${e.id}" aria-label="${t("loeschen")}">${bild("weg")}</button></div>`).join("")}</div></section>` : ""}
-    <section><h2>${t("beispiele")}</h2><div class="karten">${Object.keys(BEISPIELE).map(n => `<button class="karte" data-a="beispiel" data-n="${n}"><img data-b="${n}" alt=""><span>${t(n)}</span><span></span></button>`).join("")}</div></section>
+    <section><h2>${t("beispiele")}</h2><div class="karten">${[...FOTOS, ...Object.keys(BEISPIELE)].map(n => `<button class="karte" data-a="beispiel" data-n="${n}"><img ${FOTOS.includes(n) ? `src="assets/klein-${n}.jpg"` : `data-b="${n}"`} alt=""><span>${t(n)}</span><span></span></button>`).join("")}</div></section>
     <div class="fuss leise"><p>${t("privat")}</p>${navigator.standalone === false ? `<p>${t("installieren")}</p>` : ""}<p>${t("urheber")} · ${t("version", VERSION)}</p></div>`;
   if (!bildchen) { await new Promise(r => setTimeout(r, 30)); bildchen = {}; for (const n in BEISPIELE) bildchen[n] = beispiel(n, 480).toDataURL("image/jpeg", 0.85); }
   for (const i of $("start").querySelectorAll("[data-b]")) i.src = bildchen[i.dataset.b];
+}
+async function ladeBeispiel(n) {
+  try { const r = await fetch(`assets/foto-${n}.jpg`); if (!r.ok) throw 0; const d = await r.blob(); if (!$("start").hidden) await ladeFoto(d); }
+  catch { fenster(`<p>${t("fehlerBeispiel")}</p><button class="knopf haupt" data-a="zu">${t("schliessen")}</button>`); }
 }
 async function ladeFoto(datei) {
   const u = URL.createObjectURL(datei);
@@ -254,7 +258,7 @@ async function verlasse(loeschen) { zu(); const id = jetzt?.id, da = jetzt?.da; 
 
 const TUN = {
   menue, einstellungen, anleitung, zu,
-  foto: () => $("datei").click(), beispiel: e => einrichten(beispiel(e.n)), start: () => { foto = schnitt = null; return verlasse(false); }, oeffne: e => oeffne(e.id),
+  foto: () => $("datei").click(), beispiel: e => FOTOS.includes(e.n) ? ladeBeispiel(e.n) : einrichten(beispiel(e.n)), start: () => { foto = schnitt = null; return verlasse(false); }, oeffne: e => oeffne(e.id),
   loescheFrage: e => frage("loeschenFrage", "loeschenInfo", "loesche", e.id), loesche: async e => { zu(); await speicher.loesche(e.id); start(); },
   abbrechen: () => frage("abbrechenFrage", "abbrechenWarnung", "abbrechenJa"), abbrechenJa: () => verlasse(true),
   schnitt: e => { if (e.k === "drehen") schnitt.drehen = !schnitt.drehen; else if (e.k === "hoch") schnitt.hoch = e.w === "hoch"; else schnitt[e.k] = e.k === "teile" ? +e.w : e.w; zeichneWahl(); maleSchnitt(true); },
@@ -293,6 +297,7 @@ addEventListener("pagehide", sichere);
 
 // ---------- App ohne Internet ----------
 if ("serviceWorker" in navigator && document.querySelector("meta[name=fassung]")) {
+  navigator.serviceWorker.ready.then(r => r.active?.postMessage("fotos"));
   const s = navigator.serviceWorker; let lief = !!s.controller, zuletzt = Date.now();
   s.addEventListener("controllerchange", () => { if (lief) { neueFassung = true; if (!$("start").hidden) start(); } lief = true; });
   s.register("sw.js").then(r => document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - zuletzt > 36e5) { zuletzt = Date.now(); r.update().catch(() => {}); } })).catch(() => {});
