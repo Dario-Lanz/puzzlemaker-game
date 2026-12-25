@@ -4,6 +4,7 @@ import { NAEHE } from "./spiel.js";
 import { unterlage } from "./unterlagen.js";
 import { Schale } from "./schale.js";
 import { Feldschalen } from "./feldschalen.js";
+import { Maus } from "./maus.js";
 
 const V = Math.PI / 2, weich = t => t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t), aus = t => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3), klemme = (x, a, b) => Math.max(a, Math.min(b, x));
 const leinwand = (b, h) => { const c = document.createElement("canvas"); c.width = Math.max(1, Math.ceil(b)); c.height = Math.max(1, Math.ceil(h)); return c; };
@@ -14,8 +15,9 @@ export class Tisch {
     Object.assign(this, { canvas, einst, melde, c: canvas.getContext("2d"), v: { k: 1, x: 0, y: 0 }, zeiger: new Map(), effekte: [], bilder: 0 });
     this.ruhe = leinwand(1, 1); this.takt = this.takt.bind(this);
     const an = (n, f) => canvas.addEventListener(n, f, { passive: false });
-    an("pointerdown", e => this.runter(e)); an("pointermove", e => this.bewegt(e)); an("pointerup", e => this.hoch(e)); an("pointercancel", e => this.hoch(e));
-    an("wheel", e => { e.preventDefault(); if (!this.spiel || this.film) return; const p = this.ort(e); if (this.inSchale(p)) return this.rolle(this.rollen + e.deltaY + e.deltaX); this.zoome(Math.exp(-klemme(e.deltaY, -120, 120) * (e.ctrlKey ? 0.012 : 0.0025)), p.x, p.y); });
+    const teile = (finger, maus) => e => e.pointerType === "mouse" ? this[maus](e) : this[finger](e);
+    an("pointerdown", teile("runter", "mausRunter")); an("pointermove", teile("bewegt", "mausBewegt")); an("pointerup", teile("hoch", "mausHoch")); an("pointercancel", teile("hoch", "mausHoch"));
+    this.mausStart();
     // Safari-Gesten auf der Spielfläche unterbinden: Seitenzoom, Zurückwischen, Textauswahl, Gummiband
     for (const n of ["touchstart", "touchmove", "touchend", "gesturestart", "gesturechange", "gestureend", "contextmenu", "selectstart", "dblclick"]) an(n, e => e.preventDefault());
     new ResizeObserver(() => this.groesse()).observe(canvas);
@@ -28,7 +30,7 @@ export class Tisch {
 
   oeffne(spiel, bild) {
     Object.assign(this, { spiel, bild, halt: null, film: null, flug: null, effekte: [], modus: null, nurRand: false, vorschau: false, ohneFugen: 0, liste: null, sieb: "alle", rollen: 0, schwungrad: null, wisch: null, feld: null, ziel: null, sammelt: 0, fliegt: [] });
-    this.raeume(); this.zeiger.clear(); this.vorrat = []; this.ruecken = []; this.schatten = []; this.zurueckListe = []; this.vorListe = []; this.ruheV = null; this.traege = false; this.pfade = []; this.vorn = 0;
+    this.mausNull(); this.raeume(); this.zeiger.clear(); this.vorrat = []; this.ruecken = []; this.schatten = []; this.zurueckListe = []; this.vorListe = []; this.ruheV = null; this.traege = false; this.pfade = []; this.vorn = 0;
     this.brett = leinwand(spiel.s.B, spiel.s.H); this.brettFest = new Set();
     this.naehte = spiel.form.naehte.map(k => { const p = new Path2D(); naehtePfad(p, k); return p; });
     this.naehteAlle = null; this.groesse(); this.einpassen();
@@ -120,14 +122,15 @@ export class Tisch {
     this.melde("greifen");
     if (this.film) { if (this.film.sperre) return; this.springeVor(); return; }
     if (this.flug) this.flugEnde();
+    // Hängt noch ein Teil an der Maus, wird es zuerst abgelegt
+    if (this.halt?.maus) this.mausLege();
     const p = this.ort(e); this.zeiger.set(e.pointerId, { ...p, x0: p.x, y0: p.y, t: performance.now() }); try { this.canvas.setPointerCapture(e.pointerId); } catch {}
-    const n = this.zeiger.size, maus = e.pointerType === "mouse";
+    const n = this.zeiger.size;
     if (this.modus === "schale" || this.modus === "feld" && this.feld?.zieht) return; if (n === 1 && this.inSchale(p)) return this.schaleRunter(e, p);
     if (this.modus === "feld") { this.modus = null; this.feld = null; }
     if (n === 1) {
-      let i = this.trifft(p.x, p.y, false); const q = i < 0 && this.feldBei(p); if (q) return this.feldRunter(e, p, q); if (i < 0 && !maus) i = this.trifft(p.x, p.y, true);
-      if (i >= 0 && maus && e.button === 2) { this.viertel(i); this.modus = "warten"; }
-      else if (i >= 0) this.greife(i, p); else this.sichtStart();
+      let i = this.trifft(p.x, p.y, false); const q = i < 0 && this.feldBei(p); if (q) return this.feldRunter(e, p, q); if (i < 0) i = this.trifft(p.x, p.y, true);
+      if (i >= 0) this.greife(i, p); else this.sichtStart();
     } else if (this.modus === "dreh") this.neuGefasst();
     // Ein Finger hält das Teil schon: der zweite dreht es, egal wo er aufsetzt. Das Teil bleibt am ersten Finger.
     else if (n === 2 && this.halt && (this.halt.bewegt || performance.now() - this.halt.t > 200)) this.drehe(this.halt.i, this.abstaende(), [...this.zeiger.keys()][0]);
@@ -201,6 +204,7 @@ export class Tisch {
   }
   ziehe() {
     const h = this.halt, s = this.schwer(), o = this.stelle(), q = h.flaeche ||= this.flaeche(), t = this.spiel.s.teile[h.i], m = 0.4 * this.spiel.form.u, [x, y] = this.welt(o.x, o.y);
+    if (h.maus) { h.dx = x - h.ax - h.wx; h.dy = y - h.ay - h.wy; return this.neu(); }
     // Die Mitte des angefassten Teils bleibt auf der sichtbaren Spielfläche
     h.dx = klemme(t.x + x - h.ax - h.wx, q.x0 + m, q.x1 - m) - t.x; h.dy = klemme(t.y + y - h.ay - h.wy, q.y0 + m, q.y1 - m) - t.y;
     if (this.modus === "dreh") {
@@ -219,16 +223,16 @@ export class Tisch {
   // Schwingt nach dem Drehen weich in die gerade Lage
   restwinkel(h, t) { return h.rest ? h.rest * (1 - aus((t - h.tRest) / 170)) : 0; }
   // Doppeltippen: verkehrt liegendes Teil umdrehen, sonst um 90 Grad drehen
-  viertel(i) {
+  viertel(i, q = 1) {
     const T = this.spiel.s.teile; if (T[i].fest) return; this.merke();
     if (T[i].v) { this.spiel.wende(i); this.spiel.nachOben([i]); if (!this.wenigBewegung) this.schwung = { set: new Set([i]), wende: true, w: 0, x: T[i].x, y: T[i].y, t: performance.now(), dauer: 380 }; this.einrasten([i]); this.abschluss(); return; }
-    this.vierteln(i);
+    this.vierteln(i, q);
   }
-  vierteln(i) { const t = this.spiel.s.teile[i], l = this.spiel.gruppe(t.g), x = t.x, y = t.y; this.spiel.drehe(l, 1, x, y); this.schwinge(l, -V, x, y); this.einrasten(l); this.abschluss(); }
+  vierteln(i, q = 1) { const t = this.spiel.s.teile[i], l = this.spiel.gruppe(t.g), x = t.x, y = t.y; this.spiel.drehe(l, q, x, y); this.schwinge(l, -q * V, x, y); this.einrasten(l); this.abschluss(); }
   schwinge(l, w, x, y) { if (!this.wenigBewegung && Math.abs(w) > 0.01) this.schwung = { set: new Set(l), w, x, y, t: performance.now(), dauer: 170 }; }
   // Abgebrochener Griff: alles liegt wieder wie vorher
   zurueck() { if (this.vorher) for (const i of this.halt.l) { const { x, y, r, w } = this.vorher.teile[i]; Object.assign(this.spiel.s.teile[i], { x, y, r, w }); } this.vorher = null; this.halt = null; this.alt = true; this.neu(); }
-  lege(rasten) { const h = this.halt; this.spiel.verschiebe(h.l, h.dx, h.dy); this.halt = null; this.schwinge(h.l, this.restwinkel(h, performance.now()), h.wx + h.dx, h.wy + h.dy); if (rasten) this.einrasten(h.l); this.abschluss(); }
+  lege(rasten) { const h = this.halt; this.spiel.verschiebe(h.l, h.dx, h.dy); this.halt = null; this.schwinge(h.l, this.restwinkel(h, performance.now()), h.wx + h.dx, h.wy + h.dy); if (rasten) if (h.viele) this.rasteAlle(h.l); else this.einrasten(h.l); this.abschluss(); }
   einrasten(l) {
     const T = this.spiel.s.teile, u = this.spiel.form.u, naehe = NAEHE[this.einst().naehe] || NAEHE.normal; let neu = this.spiel.raste(T[l[0]].g, naehe);
     // Auf kleinen Bildschirmen mindestens 14 Bildpunkte Spielraum
@@ -354,7 +358,7 @@ export class Tisch {
     }
     this.effekte = this.effekte.filter(e => t - e.t < 420);
     for (const e of this.effekte) { const q = Math.max(0, (t - e.t) / 420); c.fillStyle = `rgba(255,250,225,${0.5 * (1 - q)})`; for (const i of e.l) { if (!this.pfade[i]) continue; this.lage(c, T[i].x, T[i].y, T[i].r * V); c.fill(this.pfade[i]); } }
-    this.maleFlieger(c, t);
+    this.maleMaus(c); this.maleFlieger(c, t);
     if (this.ohneFugen) { this.lage(c); c.drawImage(this.bild, 0, 0); }
   }
   get tief() { return this.spiel.form.u * 0.05; }
@@ -414,4 +418,4 @@ export class Tisch {
   welle(c, q, R) { if (q >= 1) return; const r = R * (0.2 + 1.9 * aus(q)); this.lage(c); for (const [b, a] of [[0.16, 0.1], [0.06, 0.2], [0.014, 0.5]]) { c.lineWidth = R * b * (1 - q * 0.6); c.strokeStyle = `rgba(255,244,215,${a * (1 - q)})`; c.beginPath(); c.arc(this.spiel.s.B / 2, this.spiel.s.H / 2, r, 0, 7); c.stroke(); } }
   glanz() { if (!this.glanzBild) { const l = this.glanzBild = leinwand(128, 128), c = l.getContext("2d"), g = c.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, "rgba(255,255,245,1)"); g.addColorStop(0.2, "rgba(255,235,180,.75)"); g.addColorStop(0.5, "rgba(255,190,90,.22)"); g.addColorStop(1, "rgba(255,170,60,0)"); c.fillStyle = g; c.fillRect(0, 0, 128, 128); } return this.glanzBild; }
 }
-Object.assign(Tisch.prototype, Schale, Feldschalen);
+Object.assign(Tisch.prototype, Schale, Feldschalen, Maus);

@@ -1,5 +1,5 @@
 // Alle Texte an einer Stelle. Für Englisch einen Block „en“ mit denselben Schlüsseln ergänzen.
-export const VERSION = "1.3.1";
+export const VERSION = "1.4.0";
 const TEXTE = {
   de: {
     name: "Puzzle Maker", start: "Mach aus deinem Foto ein Puzzle", fotoWaehlen: "Foto wählen", fotoInfo: "Aus der Mediathek oder mit der Kamera", beispiele: "Oder ein Beispielbild",
@@ -15,7 +15,11 @@ const TEXTE = {
     abbrechenFrage: "Puzzle abbrechen?", abbrechenWarnung: "Der Fortschritt geht verloren. Danach kannst du ein neues Bild wählen.", abbrechenJa: "Ja, abbrechen",
     ton: "Klick beim Einrasten", naehe: "Einrasten", genau: "Genau", normal: "Normal", leicht: "Leicht", umrisse: "Umrisse im Rahmen", umrisseInfo: "Zeigt, wo welches Teil hingehört", licht: "Aussehen", auto: "Automatisch", hell: "Hell", dunkel: "Dunkel", unterlage: "Unterlage", unterlageInfo: "Holztisch, Steinboden und mehr", holz: "Holztisch", nussbaum: "Dunkles Holz", stein: "Steinboden", marmor: "Marmor", filz: "Filz", leinen: "Leinen", wach: "Bildschirm bleibt an",
     a1: "Verschieben", a1t: "Teil mit einem Finger ziehen. Passt es, rastet es ein. Randteile legen sich an die Linie an.", a2: "Drehen", a2t: "Teil mit einem Finger halten, zweiten Finger dazulegen und drehen. Doppelt tippen dreht um ein Viertel.", a5: "Umdrehen", a5t: "Liegt ein Teil verkehrt herum, doppelt darauf tippen.", a3: "Vergrößern", a3t: "Zwei Finger auseinander- oder zusammenziehen.", a4: "Vorlage", a4t: "Das Originalbild. Du kannst es verschieben und vergrößern.", a6: "Schalen", a6t: "Halten viele Teile in Ordnung. Lege eigene an, zieh Teile hinein und wieder heraus.",
-    maus: "Mit der Maus: ziehen, Doppelklick dreht oder wendet, Mausrad vergrößert.", los: "Los geht’s", schliessen: "Fertig",
+    maus: "Mit Maus oder Trackpad: klicken nimmt ein Teil auf, der nächste Klick legt es ab. Rechtsklick oder R dreht.",
+    m1: "Bewegen", m1t: "Teil ziehen. Oder klicken, bewegen und noch einmal klicken. Esc legt es zurück.", m2: "Drehen und wenden", m2t: "Rechtsklick oder Taste R, auch während du ein Teil bewegst.", m3: "Mehrere Teile", m3t: "Umschalttaste halten und einen Rahmen aufziehen. Dann gemeinsam bewegen.", m4: "Vergrößern", m4t: "Mausrad oder auf dem Trackpad auseinanderziehen. Streichen mit zwei Fingern verschiebt den Tisch.",
+    m6: "Schalen", m6t: "Halten viele Teile in Ordnung. Zieh Teile hinein, oder zeig auf ein Teil und drück 1 bis 9.",
+    tasten: mac => `Tasten: ${mac ? "⌘Z zurück, ⇧⌘Z vor" : "Strg+Z zurück, Strg+Y vor"}, V Vorlage, S Schalen, O Ordnen, 0 ganzer Tisch`, taste: k => `Taste ${k}`, keineSchale: "Diese Schale gibt es noch nicht. Unter „Schalen“ legst du sie an.",
+    scrollen: "Scrollen mit Maus oder Trackpad", schiebt: "Verschiebt", zoomt: "Vergrößert", fotoInfoRechner: "Auswählen, hierher ziehen oder einfügen", keinBild: "Das ist kein Bild.", los: "Los geht’s", schliessen: "Fertig",
     geschafft: "Geschafft!", geschafftInfo: n => `Alle ${n} Teile liegen richtig.`, ohneFugen: "Bild ohne Fugen", mitFugen: "Mit Fugen", neu: "Neues Puzzle", randFertig: "Der Rand ist fertig. Alle Teile sind wieder da.",
     fehlerBild: "Dieses Bild lässt sich nicht öffnen. Bitte wähle ein anderes.", fehlerSpeicher: "Der Stand lässt sich gerade nicht speichern. Vielleicht ist der Speicher voll oder ein privates Fenster offen.",
     privat: "Deine Fotos bleiben auf diesem Gerät.", neueVersion: "Neue Version laden", installieren: "Als App: in Safari auf „Teilen“ und „Zum Home-Bildschirm“ tippen.", urheber: "© 2026 Dario Lanz", version: v => `Version ${v}`,

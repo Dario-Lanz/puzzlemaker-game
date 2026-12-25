@@ -5,7 +5,7 @@ Mach aus deinem eigenen Foto ein Puzzle. Ohne Uhr, ohne Werbung, ohne Anmeldung.
 **[Jetzt spielen](https://dario-lanz.github.io/puzzlemaker-game/)**
 
 - Eigenes Foto oder eines von drei Beispielbildern, 6 bis 2000 Teile
-- Mit den Fingern oder der Maus, gemacht für das iPad
+- Mit den Fingern auf iPad und Handy, mit Maus, Trackpad und Tasten am Computer
 - Das Originalbild liegt als verschiebbare Vorlage dabei
 - Schale für viele Teile und kleine Bildschirme, sortiert nach Rand und Farbe
 - Eigene Schalen mit Name und Farbe, am Rand oder auf dem Tisch

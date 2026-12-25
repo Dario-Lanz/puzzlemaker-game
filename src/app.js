@@ -28,6 +28,10 @@ async function wachen() {
   const soll = einst.wach && jetzt && !$("puzzle").hidden && !document.hidden;
   try { if (soll && !wachhalter && navigator.wakeLock) { wachhalter = await navigator.wakeLock.request("screen"); wachhalter.addEventListener("release", () => { wachhalter = null; }); } else if (!soll && wachhalter) await wachhalter.release(); } catch { wachhalter = null; }
 }
+let mausDa = false; addEventListener("pointermove", e => { if (e.pointerType === "mouse") mausDa = true; });
+// Rechner mit Maus oder Trackpad als Hauptbedienung, feiner Zeiger: irgendeine Maus angeschlossen
+const amRechner = () => matchMedia("(hover: hover) and (pointer: fine)").matches, feinerZeiger = () => mausDa || matchMedia("(any-pointer: fine)").matches, istMac = /mac/i.test(navigator.platform || "");
+const TASTE = { menue: "Esc", schrittZurueck: istMac ? "⌘Z" : "Strg+Z", schrittVor: istMac ? "⇧⌘Z" : "Strg+Y", vorlage: "V", schalen: "S", ordnung: "O", alles: "0" };
 function fenster(html, breit = false) { const f = $("fenster"); f.className = breit ? "breit" : ""; f.innerHTML = `<div class="inhalt">${html}</div>`; if (!f.open) f.showModal(); f.scrollTop = 0; }
 const zu = () => { if ($("fenster").open) $("fenster").close(); };
 $("fenster").addEventListener("click", e => { if (e.target === $("fenster")) zu(); });
@@ -42,7 +46,7 @@ async function start() {
   jetzt = null; zeige("start"); let l = []; try { l = await speicher.liste(); } catch { warnung = true; }
   $("start").innerHTML = `<div class="kopf"><div><h1>${t("name")}</h1><p class="leise">${t("start")}</p></div><button class="knopf" data-a="menue">${bild("menue")}${t("menue")}</button></div>
     ${neueFassung ? `<button class="knopf" data-a="neuLaden">${bild("laden")}${t("neueVersion")}</button>` : ""}
-    <button class="gross" data-a="foto">${bild("foto")}<span><b>${t("fotoWaehlen")}</b><span>${t("fotoInfo")}</span></span></button>
+    <button class="gross" data-a="foto">${bild("foto")}<span><b>${t("fotoWaehlen")}</b><span>${t(amRechner() ? "fotoInfoRechner" : "fotoInfo")}</span></span></button>
     ${l.length ? `<section><h2>${t("angefangen")}</h2><div class="karten">${l.map(e => `<div class="stand"><button class="karte" data-a="oeffne" data-id="${e.id}"><img src="${e.klein}" alt=""><span>${e.fertig ? t("fertigText", e.n) : t("weiter")}</span><span class="leise">${e.fertig ? "" : t("fortschritt", e.gelegt, e.n)}</span></button><button class="weg" data-a="loescheFrage" data-id="${e.id}" aria-label="${t("loeschen")}">${bild("weg")}</button></div>`).join("")}</div></section>` : ""}
     <section><h2>${t("beispiele")}</h2><div class="karten">${Object.keys(BEISPIELE).map(n => `<button class="karte" data-a="beispiel" data-n="${n}"><img data-b="${n}" alt=""><span>${t(n)}</span><span></span></button>`).join("")}</div></section>
     <div class="fuss leise"><p>${t("privat")}</p>${navigator.standalone === false ? `<p>${t("installieren")}</p>` : ""}<p>${t("urheber")} · ${t("version", VERSION)}</p></div>`;
@@ -58,6 +62,13 @@ async function ladeFoto(datei) {
   } catch { fenster(`<p>${t("fehlerBild")}</p><button class="knopf haupt" data-a="zu">${t("schliessen")}</button>`); } finally { URL.revokeObjectURL(u); }
 }
 $("datei").addEventListener("change", e => { const d = e.target.files[0]; e.target.value = ""; if (d) ladeFoto(d); });
+// Foto ins Fenster ziehen oder einfügen. Während eines Puzzles passiert nichts, auch kein Verlassen der Seite.
+{
+  const frei = () => $("puzzle").hidden && !$("fenster").open, zeig = an => $("start").querySelector(".gross")?.classList.toggle("ziel", an), nimm = l => { const d = [...l || []].find(d => d.type.startsWith("image/") || /\.hei[cf]$/i.test(d.name)); if (d) ladeFoto(d); else if (l?.length) sage(t("keinBild")); };
+  addEventListener("dragover", e => { e.preventDefault(); zeig(frei()); }); addEventListener("dragleave", e => { if (!e.relatedTarget) zeig(false); });
+  addEventListener("drop", e => { e.preventDefault(); zeig(false); if (frei()) nimm(e.dataTransfer?.files); });
+  addEventListener("paste", e => { if (frei() && e.clipboardData?.files.length) { e.preventDefault(); nimm(e.clipboardData.files); } });
+}
 
 // ---------- Ausschnitt und Teilezahl ----------
 function einrichten(l) {
@@ -106,7 +117,7 @@ function teileInfo() {
 
 // ---------- Puzzle ----------
 function leiste() {
-  const b = (a, s, k, an) => `<button data-a="${a}"${an === undefined ? "" : ` aria-pressed="${an}"`}>${bild(s)}${t(k)}</button>`, f = jetzt?.spiel.fertig();
+  const b = (a, s, k, an) => `<button data-a="${a}"${an === undefined ? "" : ` aria-pressed="${an}"`}${TASTE[a] && feinerZeiger() ? ` title="${t("taste", TASTE[a])}"` : ""}>${bild(s)}${t(k)}</button>`, f = jetzt?.spiel.fertig();
   $("leiste").innerHTML = `${b("menue", "menue", "menue")}${f ? "" : b("schrittZurueck", "undo", "schrittZurueck") + b("schrittVor", "redo", "schrittVor")}<div id="stand"></div>${f ? "" : `<div id="hilfen">${b("vorlage", "bild", "vorlage", einst.vorlage.an)}${b("vorschau", "auge", "vorschau", tisch.vorschau)}${randKnopf() ? b("nurRand", "nurRand", "nurRand", tisch.nurRand) : ""}${b("schalen", "schale", "schalen")}${b("ordnung", "ordnen", "ordnung")}${b("alles", "alles", "alles")}</div>`}`; zaehle(); schritte(); vorlage(); auswahlleiste();
 }
 const randKnopf = () => !jetzt.spiel.randFertig() && !jetzt.spiel.s.schale;
@@ -175,6 +186,7 @@ function vorlage() {
   });
   for (const n of ["pointerup", "pointercancel"]) k.addEventListener(n, e => { if (z.delete(e.pointerId)) { if (z.size) fasse(false); else setze("vorlage", einst.vorlage); } });
   for (const n of ["touchstart", "touchmove", "gesturestart", "gesturechange", "contextmenu"]) k.addEventListener(n, e => { if (!e.target.closest("button")) e.preventDefault(); }, { passive: false });
+  k.addEventListener("wheel", e => { e.preventDefault(); const v = einst.vorlage, b0 = $("puzzle").clientWidth; v.b = Math.max(110 / b0, Math.min(0.92, v.b * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * (e.ctrlKey ? 0.012 : 0.003)))); vorlage(); clearTimeout(spaet2); spaet2 = setTimeout(() => setze("vorlage", v), 300); }, { passive: false }); let spaet2 = 0;
   addEventListener("resize", () => { if (jetzt) setTimeout(vorlage, 60); });
 }
 // Blass, solange der ganze Tisch zu sehen ist
@@ -214,6 +226,7 @@ function melde(art) {
   else if (art === "ziel") zeigeZiel();
   else if (art === "sammeln") { sammelhinweis(); auswahlleiste(); }
   else if (art === "verbunden") sage(t("verbunden"));
+  else if (art === "keineSchale") sage(t("keineSchale"));
   else if (art === "schale") { if (jetzt?.spiel) leiste(); }
   else if (art === "stand") { zaehle(); randPruefen(); auswahlleiste(); clearTimeout(spaet); spaet = setTimeout(sichere, 250); }
   else if (art === "schritte") { randPruefen(); schritte(); }
@@ -224,13 +237,16 @@ function melde(art) {
 // ---------- Menü und Anleitung ----------
 const menue = () => fenster(titel("menue") + (jetzt ? punkt("zu", "weiter", "weiter", "", true) : "") + punkt("anleitung", "frage", "anleitung") + punkt("unterlage", "tisch", "unterlage", "unterlageInfo") + punkt("einstellungen", "regler", "einstellungen") + (jetzt ? punkt("start", "spaeter", "spaeter", "spaeterInfo") + punkt("abbrechen", "kreuz", "abbrechen", "abbrechenInfo") : `<button class="knopf" data-a="zu">${t("schliessen")}</button>`));
 const ordnung = () => fenster(titel("ordnung") + punkt("ordnen", "ordnen", "aufraeumen", "aufraeumenInfo") + (jetzt.spiel.randFertig() ? "" : punkt("rand", "rand", "rand", "randInfo")) + punkt("unordnung", "unordnung", "unordnung", "unordnungInfo") + `<button class="knopf" data-a="zu">${t("schliessenX")}</button>`);
-const einstellungen = () => { const y = $("fenster").scrollTop; fenster(titel("einstellungen", "menue") + schalter("ton", "", einst.ton) + schalter("umrisse", "umrisseInfo", einst.umrisse) + schalter("wach", "", einst.wach) + auswahl("naehe", ["genau", "normal", "leicht"]) + auswahl("licht", ["auto", "hell", "dunkel"])); $("fenster").scrollTop = y; };
+const einstellungen = () => { const y = $("fenster").scrollTop; fenster(titel("einstellungen", "menue") + schalter("ton", "", einst.ton) + schalter("umrisse", "umrisseInfo", einst.umrisse) + schalter("wach", "", einst.wach) + auswahl("naehe", ["genau", "normal", "leicht"]) + auswahl("licht", ["auto", "hell", "dunkel"]) + (feinerZeiger() ? auswahl("scrollen", ["auto", "schiebt", "zoomt"]) : "")); $("fenster").scrollTop = y; };
 const unterlagen = () => { const m = muster(); fenster(titel("unterlage", "menue") + `<div class="unterlagen">${Object.keys(m).map(n => `<button data-a="unterlageWahl" data-w="${n}" aria-pressed="${einst.unterlage === n}"><img src="${m[n]}" alt="">${t(n)}</button>`).join("")}</div><button class="knopf haupt" data-a="zu">${t("schliessen")}</button>`); };
 let steinPfad = "";
 function stein() { if (!steinPfad) { const f = zerlege({ B: 156, H: 156, spalten: 3, zeilen: 3, startwert: 4 }).teile[4]; let d = ""; zeichnePfad({ moveTo: (x, y) => { d += `M${x} ${y}`; }, bezierCurveTo: (...a) => { d += `C${a.map(x => x.toFixed(1)).join(" ")}`; } }, f.seiten, f.hx - 100, f.hy - 60); steinPfad = d + "z"; } return `<path class="stein" d="${steinPfad}"/>`; }
 function anleitung() {
-  const fi = (x, y) => `<circle class="finger" cx="${x}" cy="${y}" r="11"/>`, g = (s, a) => `<div class="geste"><svg viewBox="0 0 200 120" aria-hidden="true">${s}</svg><b>${t(a)}</b><p class="leise">${t(a + "t")}</p></div>`;
-  fenster(titel("anleitung") + `<div class="gesten">${g(`<path class="bogen" d="M50 108H150"/><g class="g1">${stein()}${fi(104, 66)}</g>`, "a1")}${g(`<g class="pappe g4b">${stein()}</g><g class="g4">${stein()}</g>${fi(100, 60)}<circle class="bogen" cx="100" cy="60" r="19"/>`, "a5")}${g(`<path class="bogen" d="M100 8A52 52 0 0 1 152 60"/><g class="g2">${stein()}${fi(72, 60)}${fi(128, 60)}</g>`, "a2")}${g(`<rect class="blass" x="46" y="20" width="108" height="80" rx="8"/><g class="g3">${fi(64, 78)}${fi(136, 42)}</g>`, "a3")}${g(`<rect class="blass" x="40" y="14" width="120" height="92" rx="8"/><g class="g1"><rect x="68" y="34" width="64" height="48" rx="5" fill="#fffdf8" stroke="#a8472a" stroke-width="3"/><path class="stein" d="M73 77l18-20 13 12 9-8 14 16z"/><circle class="stein" cx="114" cy="48" r="5"/>${fi(100, 60)}</g>`, "a4")}${g(`<rect class="blass" x="30" y="66" width="140" height="42" rx="8"/><rect x="42" y="76" width="22" height="22" rx="4" fill="#5b8fc7"/><rect x="72" y="76" width="22" height="22" rx="4" fill="#5b8fc7"/><rect x="132" y="76" width="22" height="22" rx="4" fill="#6fa05a"/><path class="bogen" d="M113 74V22"/><g class="g5"><rect class="stein" x="102" y="76" width="22" height="22" rx="4"/>${fi(113, 87)}</g>`, "a6")}</div>${matchMedia("(any-pointer: fine)").matches ? `<p class="leise">${t("maus")}</p>` : ""}<button class="knopf haupt" data-a="zu">${t(jetzt ? "los" : "schliessen")}</button>`, true);
+  const pc = amRechner(), fi = (x, y) => pc ? `<path class="pfeil" d="M${x} ${y}l0 26 6.5-6 4.5 10.5 5-2-4.5-10.5 9-.5z"/>` : `<circle class="finger" cx="${x}" cy="${y}" r="11"/>`, g = (s, a) => `<div class="geste"><svg viewBox="0 0 200 120" aria-hidden="true">${s}</svg><b>${t(a)}</b><p class="leise">${t(a + "t")}</p></div>`;
+  const taste = (x, y, z) => `<rect class="taste" x="${x}" y="${y}" width="30" height="30" rx="7"/><text x="${x + 15}" y="${y + 21}" text-anchor="middle">${z}</text>`, karten = pc
+    ? `${g(`<path class="bogen" d="M50 108H150"/><g class="g1">${stein()}${fi(100, 60)}</g>`, "m1")}${g(`<path class="bogen" d="M100 8A52 52 0 0 1 152 60"/><g class="g2">${stein()}</g>${fi(100, 58)}${taste(20, 45, "R")}`, "m2")}${g(`<rect class="rahmen" x="42" y="16" width="104" height="80" rx="4"/><rect class="stein" x="58" y="30" width="24" height="24" rx="5"/><rect class="stein" x="96" y="38" width="24" height="24" rx="5"/><rect class="stein" x="70" y="62" width="24" height="24" rx="5"/><rect class="blass" x="162" y="40" width="24" height="24" rx="5"/>${fi(146, 88)}`, "m3")}${g(`<rect class="blass" x="46" y="20" width="108" height="80" rx="8"/><g class="g3"><circle class="finger" cx="64" cy="78" r="11"/><circle class="finger" cx="136" cy="42" r="11"/></g>`, "m4")}${g(`<rect class="blass" x="40" y="14" width="120" height="92" rx="8"/><g class="g1"><rect x="68" y="34" width="64" height="48" rx="5" fill="#fffdf8" stroke="#a8472a" stroke-width="3"/><path class="stein" d="M73 77l18-20 13 12 9-8 14 16z"/><circle class="stein" cx="114" cy="48" r="5"/>${fi(100, 60)}</g>`, "a4")}${g(`<rect class="blass" x="30" y="66" width="140" height="42" rx="8"/><rect x="42" y="76" width="22" height="22" rx="4" fill="#5b8fc7"/><rect x="72" y="76" width="22" height="22" rx="4" fill="#5b8fc7"/><rect x="132" y="76" width="22" height="22" rx="4" fill="#6fa05a"/><path class="bogen" d="M113 74V22"/><g class="g5"><rect class="stein" x="102" y="76" width="22" height="22" rx="4"/>${fi(113, 87)}</g>`, "m6")}`
+    : `${g(`<path class="bogen" d="M50 108H150"/><g class="g1">${stein()}${fi(104, 66)}</g>`, "a1")}${g(`<g class="pappe g4b">${stein()}</g><g class="g4">${stein()}</g>${fi(100, 60)}<circle class="bogen" cx="100" cy="60" r="19"/>`, "a5")}${g(`<path class="bogen" d="M100 8A52 52 0 0 1 152 60"/><g class="g2">${stein()}${fi(72, 60)}${fi(128, 60)}</g>`, "a2")}${g(`<rect class="blass" x="46" y="20" width="108" height="80" rx="8"/><g class="g3">${fi(64, 78)}${fi(136, 42)}</g>`, "a3")}${g(`<rect class="blass" x="40" y="14" width="120" height="92" rx="8"/><g class="g1"><rect x="68" y="34" width="64" height="48" rx="5" fill="#fffdf8" stroke="#a8472a" stroke-width="3"/><path class="stein" d="M73 77l18-20 13 12 9-8 14 16z"/><circle class="stein" cx="114" cy="48" r="5"/>${fi(100, 60)}</g>`, "a4")}${g(`<rect class="blass" x="30" y="66" width="140" height="42" rx="8"/><rect x="42" y="76" width="22" height="22" rx="4" fill="#5b8fc7"/><rect x="72" y="76" width="22" height="22" rx="4" fill="#5b8fc7"/><rect x="132" y="76" width="22" height="22" rx="4" fill="#6fa05a"/><path class="bogen" d="M113 74V22"/><g class="g5"><rect class="stein" x="102" y="76" width="22" height="22" rx="4"/>${fi(113, 87)}</g>`, "a6")}`;
+  fenster(titel("anleitung") + `<div class="gesten">${karten}</div>${pc ? `<p class="leise">${t("tasten", istMac)}</p>` : feinerZeiger() ? `<p class="leise">${t("maus")}</p>` : ""}<button class="knopf haupt" data-a="zu">${t(jetzt ? "los" : "schliessen")}</button>`, true);
 }
 const frage = (k, info, ja, id = "") => fenster(titel(k) + `<p>${t(info)}</p><div class="paar"><button class="knopf" data-a="zu">${t("nein")}</button><button class="knopf haupt" data-a="${ja}" data-id="${id}">${t(ja === "abbrechenJa" ? "abbrechenJa" : "loeschen")}</button></div>`);
 async function verlasse(loeschen) { zu(); const id = jetzt?.id, da = jetzt?.da; if (loeschen) { clearTimeout(spaet); jetzt = null; if (id) await speicher.loesche(id).catch(() => {}); } else if (da) await sichere(); tisch.schliesse(); await start(); }
@@ -251,7 +267,26 @@ const TUN = {
   fugen: () => { tisch.ohneFugen = !tisch.ohneFugen; tisch.neu(); geschafft(); }, neuLaden: () => location.reload(),
 };
 document.addEventListener("click", e => { const k = e.target.closest("[data-a]"); if (k) TUN[k.dataset.a]?.(k.dataset); });
-document.addEventListener("keydown", e => { if ($("puzzle").hidden || $("fenster").open || !tisch.spiel || tisch.film) return; if (e.key === "+") tisch.zoome(1.25); else if (e.key === "-") tisch.zoome(0.8); else if (e.key === "0") tisch.einpassen(); else if (e.key === "Escape") menue(); });
+document.addEventListener("keydown", e => {
+  if ($("puzzle").hidden || $("fenster").open || !tisch.spiel || tisch.film || e.target.closest?.("input, textarea")) return; const k = e.key.toLowerCase(), los = () => { if (tisch.halt?.maus) tisch.mausLege(); };
+  if ((e.metaKey || e.ctrlKey) && !e.altKey) {
+    const zurueck = k === "z" && !e.shiftKey, vor = k === "z" && e.shiftKey || k === "y"; if (!zurueck && !vor) return; e.preventDefault();
+    // Mitten im Tragen heißt Zurück: doch nicht
+    if (tisch.halt?.maus) { if (!tisch.druck) tisch.abbruch(); } else if (zurueck) tisch.schrittZurueck(); else tisch.schrittVor(); return;
+  }
+  if (e.altKey || e.metaKey) return;
+  if (k === "r") tisch.dreheUnter(e.shiftKey ? -1 : 1);
+  // Ohne preventDefault schlösse derselbe Tastendruck das Menü gleich wieder
+  else if (k === "escape") { e.preventDefault(); if (tisch.halt?.maus) tisch.abbruch(); else if (tisch.wahl.size) { tisch.wahl.clear(); tisch.neu(); } else if (tisch.sammelt) tisch.sammle(0); else menue(); }
+  else if (e.repeat && !"+=-".includes(k)) return;
+  else if (k === "+" || k === "=") tisch.zoome(1.25); else if (k === "-") tisch.zoome(0.8); else if (k === "0") TUN.alles();
+  else if (/^[1-9]$/.test(k)) tisch.inSchaleNummer(+k);
+  else if (k === "v" && !tisch.spiel.fertig()) TUN.vorlage();
+  else if ((k === "s" || k === "o") && !tisch.spiel.fertig()) { los(); TUN[k === "s" ? "schalen" : "ordnung"](); }
+});
+// Auf dem Trackpad auseinanderziehen vergrößert nur den Tisch, nie die ganze Seite
+document.addEventListener("wheel", e => { if (e.ctrlKey && !$("puzzle").hidden) e.preventDefault(); }, { passive: false });
+for (const n of ["gesturestart", "gesturechange"]) document.addEventListener(n, e => { if (!$("puzzle").hidden) e.preventDefault(); }, { passive: false });
 document.addEventListener("visibilitychange", () => { if (document.hidden) sichere(); else { wachen(); tisch.alt = true; tisch.neu(); } });
 addEventListener("pagehide", sichere);
 

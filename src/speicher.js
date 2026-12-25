@@ -13,7 +13,7 @@ export const neu = (eintrag, daten, art) => tu(["stand", "bild"], "readwrite", (
 export const sichere = eintrag => tu(["stand"], "readwrite", s => { s.put(eintrag); });
 export const loesche = id => tu(["stand", "bild"], "readwrite", (s, b) => { s.delete(id); b.delete(id); });
 
-const VORGABE = { ton: true, naehe: "normal", umrisse: false, licht: "auto", unterlage: "holz", wach: true, vorlage: { an: true, x: 0.5, y: 0.5, b: 0 }, erklaert: false };
+const VORGABE = { ton: true, naehe: "normal", umrisse: false, licht: "auto", unterlage: "holz", wach: true, scrollen: "auto", vorlage: { an: true, x: 0.5, y: 0.5, b: 0 }, erklaert: false };
 export const einst = { ...VORGABE };
 try { Object.assign(einst, JSON.parse(localStorage.getItem("puzzlemaker.einst") || "{}")); } catch {}
 export function setze(k, w) { einst[k] = w; try { localStorage.setItem("puzzlemaker.einst", JSON.stringify(einst)); } catch {} }

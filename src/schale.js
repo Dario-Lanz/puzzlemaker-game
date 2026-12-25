@@ -80,7 +80,7 @@ export const Schale = {
   },
 
   // ---------- Finger in der Schale: längs rollt, zum Tisch hin nimmt ein Teil heraus ----------
-  schaleRunter(e, p) { this.modus = "schale"; this.schwungrad = null; this.wisch = { id: e.pointerId, x: p.x, y: p.y, rollen: this.rollen, i: this.fachBei(p), finger: e.pointerType !== "mouse", t: performance.now(), art: null, v: 0, letzt: null }; },
+  schaleRunter(e, p) { this.modus = "schale"; this.schwungrad = null; this.wisch = { id: e.pointerId, x: p.x, y: p.y, rollen: this.rollen, i: this.fachBei(p), finger: true, t: performance.now(), art: null, v: 0, letzt: null }; },
   schaleBewegt(e, p) {
     const w = this.wisch; if (e.pointerId !== w.id) return; const m = this.schaleMass(), dx = p.x - w.x, dy = p.y - w.y, lang = m.seite ? dy : dx, raus = m.seite ? -dx : -dy, da = w.i >= 0 && this.zeiger.size === 1;
     if (da && (!w.art && raus > 9 && raus > Math.abs(lang) * 0.7 || !this.inSchale(p))) return this.nimm(w, p);

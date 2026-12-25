@@ -31,12 +31,12 @@ export const Feldschalen = {
     if (this.schaleAn()) { const k = this.knopfUnter?.(p); if (k !== null && k !== undefined) return k === "da" ? this.offen() : k; if (this.inSchale(p)) return this.offen(); }
     return this.feldBei(p)?.id ?? null;
   },
-  pruefeZiel() { const h = this.halt, neu = h?.bewegt && h.l.length === 1 && this.modus === "zieh" ? this.zielSchale(this.stelle()) : null; if (neu === this.ziel) return; this.ziel = neu; if (this.feldAn()) this.alt = true; this.neu(); this.melde("ziel"); },
+  pruefeZiel() { const h = this.halt, neu = h?.bewegt && (h.l.length === 1 || h.viele) && this.modus === "zieh" ? this.zielSchale(this.stelle()) : null; if (neu === this.ziel) return; this.ziel = neu; if (this.feldAn()) this.alt = true; this.neu(); this.melde("ziel"); },
   // Losgelassen über einer Schale
-  ablegen(z) { const h = this.halt; this.halt = null; if (z === "neu") z = this.baueSchale(); this.spiel.legeInSchale(h.i, z); this.schaleNeu(); this.abschluss(); this.pruefeZiel(); },
+  ablegen(z) { const h = this.halt; this.halt = null; if (z === "neu") z = this.baueSchale(); if (h.viele) { this.packeEin(h.l, z); this.wahl.clear(); } else this.spiel.legeInSchale(h.i, z); this.schaleNeu(); this.abschluss(); this.pruefeZiel(); },
   // Angetippt beim Einsammeln: Teil fliegt in die Schale. ort: Bildschirmpunkt und Größe
-  einsammeln(i, ort) {
-    const T = this.spiel.s.teile, id = this.sammelt; if (this.spiel.gruppe(T[i].g).length > 1) { if (this.halt) this.zurueck(); return this.melde("verbunden"); }
+  einsammeln(i, ort, id = this.sammelt) {
+    const T = this.spiel.s.teile; if (this.spiel.gruppe(T[i].g).length > 1) { if (this.halt) this.zurueck(); return this.melde("verbunden"); }
     const w = this.winkel(i), v = T[i].v; if (!this.vorher) this.merke(); this.halt = null; this.spiel.legeInSchale(i, id); this.schaleNeu(); if (!this.wenigBewegung) (this.fliegt ||= []).push({ i, id, ort, w, v, t: performance.now() }); this.abschluss();
   },
   schalenOrt(id) { const q = this.schaleMit(id); if (!q) return null; if (this.feldAn()) return [this.v.x + q.x * this.v.k, this.v.y + q.y * this.v.k]; return this.knopfOrt?.(id) || [this.b / 2, this.h]; },
