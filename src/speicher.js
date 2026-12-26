@@ -9,7 +9,9 @@ const tu = async (lager, art, f) => { const d = await db(); return new Promise((
 
 export const liste = async () => (await tu(["stand"], "readonly", s => s.getAll())).sort((a, b) => b.zeit - a.zeit);
 export const holeBild = async id => { const b = await tu(["bild"], "readonly", s => s.get(id)); return b && new Blob([b.daten], { type: b.art }); };
-export const neu = (eintrag, daten, art) => tu(["stand", "bild"], "readwrite", (s, b) => { s.put(eintrag); b.put({ id: eintrag.id, daten, art }); });
+// Ganzes Foto und Einstellungen für „Noch einmal“, fehlt bei Puzzles von vor 1.6.1
+export const holeGanz = async id => (await tu(["bild"], "readonly", s => s.get(id)))?.ganz;
+export const neu = (eintrag, daten, art, ganz) => tu(["stand", "bild"], "readwrite", (s, b) => { s.put(eintrag); b.put({ id: eintrag.id, daten, art, ganz }); });
 export const sichere = eintrag => tu(["stand"], "readwrite", s => { s.put(eintrag); });
 export const loesche = id => tu(["stand", "bild"], "readwrite", (s, b) => { s.delete(id); b.delete(id); });
 

@@ -15,7 +15,7 @@ const P = { foto: '<rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="
 const bild = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
 const leinwand = (b, h) => { const c = document.createElement("canvas"); c.width = Math.round(b); c.height = Math.round(h); return c; };
 
-let jetzt = null, neueFassung = false, spaet = 0, warnung = false, wachhalter = null, foto = null, schnitt = null;
+let jetzt = null, neueFassung = false, spaet = 0, warnung = false, wachhalter = null, foto = null, fotoDaten = null, schnitt = null;
 const tisch = new Tisch($("flaeche"), () => einst, melde);
 tisch.rand = () => { const h = $("hilfen"), u = h && getComputedStyle(h).position === "absolute" ? h.offsetHeight : 0; return [$("leiste").offsetHeight, jetzt?.spiel?.fertig() ? 225 : u]; };
 
@@ -75,9 +75,10 @@ $("datei").addEventListener("change", e => { const d = e.target.files[0]; e.targ
 }
 
 // ---------- Ausschnitt und Teilezahl ----------
-function einrichten(l) {
-  foto = l; const r = l.width / l.height, a = Math.max(r, 1 / r);
-  schnitt = { format: a < 1.15 ? "1:1" : a < 1.42 ? "4:3" : "3:2", hoch: r < 1, teile: 24, drehen: false, z: 1, x: l.width / 2, y: l.height / 2, zeiger: new Map(), startwert: Math.floor(Math.random() * 2 ** 31) };
+// wahl: Einstellungen vom letzten Mal, daten: das gespeicherte ganze Foto, damit es nicht jedes Mal neu komprimiert wird
+function einrichten(l, wahl = {}, daten = null) {
+  foto = l; fotoDaten = daten; const r = l.width / l.height, a = Math.max(r, 1 / r);
+  schnitt = { format: a < 1.15 ? "1:1" : a < 1.42 ? "4:3" : "3:2", hoch: r < 1, teile: 24, drehen: false, z: 1, x: l.width / 2, y: l.height / 2, ...wahl, zeiger: new Map(), startwert: Math.floor(Math.random() * 2 ** 31) };
   zeige("einrichten"); $("einrichten").innerHTML = '<div id="zuschnitt"><canvas></canvas></div><div id="wahl"></div>'; const c = $("zuschnitt").firstChild;
   c.addEventListener("pointerdown", e => { e.preventDefault(); c.setPointerCapture(e.pointerId); schnitt.zeiger.set(e.pointerId, [e.clientX, e.clientY]); fasse(); });
   c.addEventListener("pointermove", e => { if (!schnitt?.zeiger.has(e.pointerId)) return; schnitt.zeiger.set(e.pointerId, [e.clientX, e.clientY]); const m = mitte(), g = schnitt.griff, p = passform(); schnitt.z = grenzeZ(g.ab && m.ab ? g.z * m.ab / g.ab : g.z); const k = p.k0 * schnitt.z; schnitt.x = g.px - (m.x - p.mx) / k; schnitt.y = g.py - (m.y - p.my) / k; maleSchnitt(true); });
@@ -200,12 +201,18 @@ function zaehle() { if ($("stand") && jetzt) $("stand").textContent = t("fortsch
 async function generiere() {
   const p = passform(), k = p.k0 * schnitt.z, b = p.b / k, h = p.h / k, f = Math.min(schnitt.teile > 300 ? BILD_MAX : 2000, Math.max(schnitt.teile > 300 ? 2000 : 1200, b, h)) / Math.max(b, h), l = leinwand(b * f, h * f), c = l.getContext("2d");
   c.imageSmoothingQuality = "high"; c.drawImage(foto, schnitt.x - b / 2, schnitt.y - h / 2, b, h, 0, 0, l.width, l.height);
-  const s = schnitt; foto = schnitt = null; const id = `${Date.now()}-${s.startwert}`, kl = leinwand(400, 400 * l.height / l.width), kc = kl.getContext("2d"); kc.imageSmoothingQuality = "high"; kc.drawImage(l, 0, 0, kl.width, kl.height);
+  const s = schnitt, ganz = foto; let daten = fotoDaten; foto = fotoDaten = schnitt = null; const id = `${Date.now()}-${s.startwert}`, kl = leinwand(400, 400 * l.height / l.width), kc = kl.getContext("2d"); kc.imageSmoothingQuality = "high"; kc.drawImage(l, 0, 0, kl.width, kl.height);
   const spiel = beginne({ id, klein: kl.toDataURL("image/jpeg", 0.8) }, l, { ...raster(l.width, l.height, s.teile), startwert: s.startwert, drehen: s.drehen });
-  const blob = await new Promise(r => l.toBlob(r, "image/jpeg", 0.93));
-  try { await speicher.neu(eintrag(jetzt?.id === id ? jetzt : { id, spiel, klein: kl.toDataURL() }), await blob.arrayBuffer(), "image/jpeg"); if (jetzt?.id === id) jetzt.da = true; navigator.storage?.persist?.().catch(() => {}); } catch { fehlerSpeicher(); }
+  const jpeg = async q => (await new Promise(r => q.toBlob(r, "image/jpeg", 0.93))).arrayBuffer(), { format, hoch, teile, drehen, z, x, y } = s;
+  try {
+    const klein = jetzt?.id === id ? jetzt.klein : kl.toDataURL("image/jpeg", 0.8), b = await jpeg(l); daten ||= await jpeg(ganz).catch(() => null);
+    const sichern = g => speicher.neu(eintrag(jetzt?.id === id ? jetzt : { id, spiel, klein }), b, "image/jpeg", g);
+    // Reicht der Platz nicht für beides, dann ohne das ganze Foto
+    await sichern(daten && { daten, wahl: { format, hoch, teile, drehen, z, x, y } }).catch(() => sichern(null));
+    if (jetzt?.id === id) jetzt.da = true; navigator.storage?.persist?.().catch(() => {});
+  } catch { fehlerSpeicher(); }
 }
-// Zerschneidet das Bild und beginnt, für neue Puzzles und für „Noch einmal“
+// Zerschneidet das Bild und beginnt
 function beginne(wer, l, form) {
   jetzt = { ...wer, spiel: null }; zeige("puzzle"); $("vorschlag").hidden = $("sammeln").hidden = true; $("puzzle").classList.add("film"); $("geschafft").hidden = true;
   $("leiste").innerHTML = `<button>${bild("menue")}${t("menue")}</button><div id="hilfen"><button>${bild("ordnen")}${t("rand")}</button></div>`; tisch.groesse();
@@ -213,15 +220,14 @@ function beginne(wer, l, form) {
   tisch.zerschneide(() => { $("puzzle").classList.remove("film"); leiste(); schlageVor(); if (!einst.erklaert) { setze("erklaert", true); anleitung(); } });
   return spiel;
 }
-// Gleiches Bild, gleiche Teilezahl, neu geschnitten. Ersetzt den fertigen Stand, das gespeicherte Bild bleibt.
-function nochmalGleich() {
-  zu(); if (!jetzt?.spiel?.fertig()) return; const { id, klein, da } = jetzt, { spalten, zeilen, drehen } = jetzt.spiel.s;
-  beginne({ id, klein, da }, tisch.bild, { spalten, zeilen, drehen, startwert: Math.floor(Math.random() * 2 ** 31) }); sichere();
+// Fertiges Bild noch einmal: alle Einstellungen wie zuletzt, das ganze Foto. Der fertige Eintrag bleibt, es entsteht ein neuer.
+async function nochmal() {
+  if (!jetzt?.spiel?.fertig()) return; const { id, spiel: { n, s } } = jetzt, l = tisch.bild, fertig = sichere(); jetzt = null; tisch.schliesse(); await fertig;
+  try { const g = await speicher.holeGanz(id); if (g) return einrichten(await ausDaten(new Blob([g.daten], { type: "image/jpeg" })), g.wahl, g.daten); } catch {}
+  // Vor 1.6.1 gespeichert: nur das zugeschnittene Bild ist da
+  einrichten(l, { teile: ANZAHLEN.find(a => raster(l.width, l.height, a).anzahl === n) || n, drehen: !!s.drehen });
 }
-async function nochmalAnders() {
-  zu(); if (!jetzt?.spiel?.fertig()) return; const l = tisch.bild, { n, s } = jetzt.spiel; await sichere(); tisch.schliesse(); jetzt = null; einrichten(l);
-  schnitt.teile = ANZAHLEN.find(a => raster(l.width, l.height, a).anzahl === n) || n; schnitt.drehen = !!s.drehen; zeichneWahl(); maleSchnitt(true);
-}
+async function ausDaten(b) { const u = URL.createObjectURL(b), i = new Image(); try { i.src = u; await i.decode(); const l = leinwand(i.naturalWidth, i.naturalHeight); l.getContext("2d").drawImage(i, 0, 0); return l; } finally { URL.revokeObjectURL(u); } }
 const eintrag = j => ({ id: j.id, zeit: Date.now(), klein: j.klein, n: j.spiel.n, gelegt: j.spiel.gelegt(), fertig: j.spiel.fertig(), stand: j.spiel.s });
 function fehlerSpeicher() { if (!warnung) { warnung = true; sage(t("fehlerSpeicher"), 8000); } }
 async function sichere() { clearTimeout(spaet); spaet = 0; if (!jetzt?.da) return; try { await speicher.sichere(eintrag(jetzt)); } catch { fehlerSpeicher(); } }
@@ -275,7 +281,7 @@ const TUN = {
   loescheFrage: e => frage("loeschenFrage", "loeschenInfo", "loesche", e.id), loesche: async e => { zu(); await speicher.loesche(e.id); start(); },
   abbrechen: () => frage("abbrechenFrage", "abbrechenWarnung", "abbrechenJa"), abbrechenJa: () => verlasse(true),
   schnitt: e => { if (e.k === "drehen") schnitt.drehen = !schnitt.drehen; else if (e.k === "hoch") schnitt.hoch = e.w === "hoch"; else schnitt[e.k] = e.k === "teile" ? +e.w : e.w; zeichneWahl(); maleSchnitt(true); },
-  nochmal: () => fenster(titel("nochmal") + punkt("nochmalGleich", "unordnung", "nochmalGleich", "nochmalGleichInfo", true) + punkt("nochmalAnders", "regler", "nochmalAnders", "nochmalAndersInfo") + `<button class="knopf" data-a="zu">${t("schliessenX")}</button>`), nochmalGleich, nochmalAnders,
+  nochmal,
   generiere, schalte: e => { setze(e.k, !einst[e.k]); if (e.k === "wach") wachen(); if (e.k === "ton" && einst.ton) { ton.wecke(); setTimeout(ton.klick, 60); } tisch.alt = true; tisch.neu(); einstellungen(); }, waehle: e => { setze(e.k, e.w); aussehen(); einstellungen(); },
   vorlage: () => { setze("vorlage", { ...einst.vorlage, an: !einst.vorlage.an }); leiste(); },
   unterlage: unterlagen, unterlageWahl: e => { setze("unterlage", e.w); tisch.alt = true; tisch.neu(); for (const b of $("fenster").querySelectorAll("[data-w]")) b.setAttribute("aria-pressed", b.dataset.w === e.w); }, schrittZurueck: () => tisch.schrittZurueck(), schrittVor: () => tisch.schrittVor(),
