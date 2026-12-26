@@ -10,6 +10,7 @@ Mach aus deinem eigenen Foto ein Puzzle. Ohne Uhr, ohne Werbung, ohne Anmeldung.
 - Schale für viele Teile und kleine Bildschirme, sortiert nach Rand und Farbe
 - Eigene Schalen mit Name und Farbe, am Rand oder auf dem Tisch
 - Zurück und Vor für jeden Schritt, Randteile sortieren, Aufräumen
+- Fertige Puzzles noch einmal starten, auch mit anderer Teilezahl
 - Angefangene Puzzles werden auf dem Gerät gespeichert
 
 ## Auf dem iPad als App

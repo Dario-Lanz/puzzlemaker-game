@@ -1,5 +1,5 @@
 // Alle Texte an einer Stelle. Für Englisch einen Block „en“ mit denselben Schlüsseln ergänzen.
-export const VERSION = "1.5.0";
+export const VERSION = "1.6.0";
 const TEXTE = {
   de: {
     name: "Puzzle Maker", start: "Mach aus deinem Foto ein Puzzle", fotoWaehlen: "Foto wählen", fotoInfo: "Aus der Mediathek oder mit der Kamera", beispiele: "Oder ein Beispielbild",
@@ -20,9 +20,9 @@ const TEXTE = {
     m6: "Schalen", m6t: "Sammle darin, was zusammengehört, zum Beispiel alle Teile vom Himmel. Unter „Schalen“ legst du eine an, dann ziehst du die Teile hinein. Ein Klick öffnet sie.",
     tasten: mac => `Tasten: ${mac ? "⌘Z zurück, ⇧⌘Z vor" : "Strg+Z zurück, Strg+Y vor"}, V Vorlage, S Schalen, O Ordnen, 0 ganzer Tisch. 1 bis 9 legt das Teil unter dem Zeiger in diese Schale.`, taste: k => `Taste ${k}`, keineSchale: "Diese Schale gibt es noch nicht. Unter „Schalen“ legst du sie an.",
     scrollen: "Scrollen mit Maus oder Trackpad", schiebt: "Verschiebt", zoomt: "Vergrößert", fotoInfoRechner: "Auswählen, hierher ziehen oder einfügen", keinBild: "Das ist kein Bild.", los: "Los geht’s", schliessen: "Fertig",
-    geschafft: "Geschafft!", geschafftInfo: n => `Alle ${n} Teile liegen richtig.`, ohneFugen: "Bild ohne Fugen", mitFugen: "Mit Fugen", neu: "Neues Puzzle", randFertig: "Der Rand ist fertig. Jetzt siehst du wieder alle Teile.",
+    geschafft: "Geschafft!", geschafftInfo: n => `Alle ${n} Teile liegen richtig.`, ohneFugen: "Bild ohne Fugen", mitFugen: "Mit Fugen", neu: "Neues Puzzle", nochmal: "Noch einmal", nochmalGleich: "Gleich viele Teile", nochmalGleichInfo: "Dasselbe Bild, neu geschnitten und gemischt", nochmalAnders: "Teilezahl ändern", nochmalAndersInfo: "Das fertige Puzzle bleibt erhalten", randFertig: "Der Rand ist fertig. Jetzt siehst du wieder alle Teile.",
     fehlerBild: "Dieses Bild lässt sich nicht öffnen. Bitte wähle ein anderes.", fehlerBeispiel: "Dieses Bild ist noch nicht geladen. Dafür brauchst du einmal Internet.", fehlerSpeicher: "Der Stand lässt sich gerade nicht speichern. Vielleicht ist der Speicher voll oder ein privates Fenster offen.",
-    privat: "Deine Fotos bleiben auf diesem Gerät.", neueVersion: "Neue Version laden", installieren: "Als App: in Safari auf „Teilen“ und „Zum Home-Bildschirm“ tippen.", urheber: "© 2026 Dario Lanz", version: v => `Version ${v}`,
+    privat: "Deine Fotos bleiben auf diesem Gerät. Sie werden nicht ins Internet hochgeladen.", neueVersion: "Neue Version laden", installieren: "Als App: in Safari auf „Teilen“ und „Zum Home-Bildschirm“ tippen.", urheber: "© 2026 Dario Lanz", version: v => `Version ${v}`,
   },
 };
 export const sprache = "de";
