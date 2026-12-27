@@ -233,7 +233,7 @@ export class Tisch {
   schwinge(l, w, x, y) { if (!this.wenigBewegung && Math.abs(w) > 0.01) this.schwung = { set: new Set(l), w, x, y, t: performance.now(), dauer: 170 }; }
   // Abgebrochener Griff: alles liegt wieder wie vorher
   zurueck() { if (this.vorher) for (const i of this.halt.l) { const { x, y, r, w } = this.vorher.teile[i]; Object.assign(this.spiel.s.teile[i], { x, y, r, w }); } this.vorher = null; this.halt = null; this.alt = true; this.neu(); }
-  lege(rasten) { const h = this.halt; this.spiel.verschiebe(h.l, h.dx, h.dy); this.halt = null; this.schwinge(h.l, this.restwinkel(h, performance.now()), h.wx + h.dx, h.wy + h.dy); if (rasten) if (h.viele) this.rasteAlle(h.l); else this.einrasten(h.l); this.abschluss(); }
+  lege(rasten) { const h = this.halt; this.spiel.verschiebe(h.l, h.dx, h.dy); this.halt = null; this.schwinge(h.l, this.restwinkel(h, performance.now()), h.wx + h.dx, h.wy + h.dy); if (rasten) if (h.viele) this.rasteAlle(h.l); else this.einrasten(h.l); if (rasten) this.schiebeUnterVorlage(h.l); this.abschluss(); }
   einrasten(l) {
     const T = this.spiel.s.teile, u = this.spiel.form.u, naehe = NAEHE[this.einst().naehe] || NAEHE.normal; let neu = this.spiel.raste(T[l[0]].g, naehe);
     // Auf kleinen Bildschirmen mindestens 14 Bildpunkte Spielraum
@@ -267,7 +267,7 @@ export class Tisch {
   abschluss() { this.schritt(); if (this.nurRand) { this.randMerken(); if (this.spiel.randFertig()) { this.nurRand = false; this.melde("rand"); } } this.alt = true; this.neu(); this.melde("stand"); if (this.spiel.fertig()) this.feier(); }
 
   ordne(art) {
-    if (this.halt || this.film) return; const T = this.spiel.s.teile, von = T.map(t => [t.x, t.y, t.r * V + t.w]), war = this.schaleAn(), orte = this.schalenOrte(); this.merke(); this.spiel.s.schale = false; this.sieb = "alle"; if (war) this.melde("schale"); if (art === "unordnung") this.spiel.unordnen(this.seiten); else this.spiel.verteile(this.seiten, art); this.stelleSchalen(orte); this.schritt();
+    if (this.halt || this.film) return; const T = this.spiel.s.teile, von = T.map(t => [t.x, t.y, t.r * V + t.w]), war = this.schaleAn(), orte = this.schalenOrte(); this.merke(); this.spiel.s.schale = false; this.sieb = "alle"; if (war) this.melde("schale"); if (art === "unordnung") this.spiel.unordnen(this.seiten); else this.spiel.verteile(this.seiten, art); this.stelleSchalen(orte); this.schiebeUnterVorlage(); this.schritt();
     if (!this.wenigBewegung) this.flug = { von, t: performance.now(), dauer: 520 };
     this.alt = true; this.neu(); this.melde("stand");
   }

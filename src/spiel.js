@@ -6,6 +6,7 @@ import { zerlege, zufall } from "./formen.js";
 export const dreh = (r, x, y) => { r = ((r % 4) + 4) % 4; return r === 0 ? [x, y] : r === 1 ? [-y, x] : r === 2 ? [-x, -y] : [y, -x]; };
 export const NAEHE = { genau: 0.12, normal: 0.2, leicht: 0.32 };
 
+const inRechteck = v => (x, y, r) => x > v.x0 - r && x < v.x1 + r && y > v.y0 - r && y < v.y1 + r;
 export class Spiel {
   constructor(stand) {
     this.s = stand;
@@ -164,19 +165,36 @@ export class Spiel {
       const reihe = Math.floor(i / n), m = Math.min(n, reihen.length - reihe * n), lang = (i % n - (m - 1) / 2) * Math.min(g * 1.25, Math.max(g, (u ? w : h) / n)), quer = (reihe + 0.5) * g; [e.x, e.y] = u ? [(b.x0 + b.x1) / 2 + lang, b.y1 + quer] : [b.x1 + quer, (b.y0 + b.y1) / 2 + lang];
     });
   }
-  // Einzelne Teile unter diesen Schalen und ihrem Schild rücken auf den nächsten freien Fleck innerhalb von f
-  raeume(schalen, f) {
-    if (!schalen.length) return; const { B, H, teile: T } = this.s, g = this.schaleWelt(), u = this.form.u, alle = this.s.schalen, m = 0.45 * u, unter = (x, y, l, r) => l.some(q => Math.abs(q.x - x) < 0.5 * g + r && y - q.y > -0.42 * g - r && y - q.y < 0.52 * g + r), zahl = new Map();
-    for (const t of T) zahl.set(t.g, (zahl.get(t.g) || 0) + 1);
-    for (const t of T) {
-      if (t.a || t.fest || zahl.get(t.g) > 1 || !unter(t.x, t.y, schalen, 0.35 * u)) continue; let best = null;
-      const nah = T.filter(o => o !== t && !o.a && Math.abs(o.x - t.x) < 2 * g + 4 * u && Math.abs(o.y - t.y) < 2 * g + 4 * u);
-      for (let r = 0.3 * u; r < 1.6 * g + 3 * u; r += 0.3 * u) { if (best && r / u > best[0]) break; for (let w = 0; w < 24; w++) {
-        const x = t.x + Math.cos(w * Math.PI / 12) * r, y = t.y + Math.sin(w * Math.PI / 12) * r; if (x < f.x0 + m || x > f.x1 - m || y < f.y0 + m || y > f.y1 - m || x > -m && x < B + m && y > -m && y < H + m || unter(x, y, alle, 0.45 * u)) continue;
-        let p = r / u; for (const o of nah) { const d = Math.hypot(o.x - x, o.y - y) / u; if (d < 0.95) p += (0.95 - d) * 8; } if (!best || p < best[0]) best = [p, x, y];
-      } }
-      if (best) { t.x = best[1]; t.y = best[2]; }
+  // Teile unter diesen Schalen und ihrem Schild rücken auf den nächsten freien Fleck innerhalb von f, nicht unter die Vorlage v
+  raeume(schalen, f, v = null) {
+    if (!schalen.length) return; for (const q of schalen) this.gruppenWeg(this.schalenFeld(q), f, v); this.weiche(this.unterSchalen(schalen), v, f, 1.6 * this.schaleWelt());
+  }
+  schalenFeld(q) { const g = this.schaleWelt(); return { x0: q.x - 0.47 * g, x1: q.x + 0.47 * g, y0: q.y - 0.4 * g, y1: q.y + 0.48 * g }; }
+  unterSchalen(l) { const g = this.schaleWelt(); return (x, y, r) => l.some(q => Math.abs(q.x - x) < 0.5 * g + r && y - q.y > -0.42 * g - r && y - q.y < 0.52 * g + r); }
+  // Teile unter der Vorlage v (Rechteck auf dem Tisch) rücken daneben. nur: höchstens diese Teile
+  raeumeVorlage(v, f, nur = null) {
+    this.gruppenWeg(v, f, v, nur); this.weiche(inRechteck(v), v, f, Math.max(v.x1 - v.x0, v.y1 - v.y0) / 2, nur);
+  }
+  // Verbundene Teile im Rechteck q wandern als Ganzes auf den nächsten Platz, der frei von Schalen und Vorlage v ist. Gibt es keinen, bleiben sie
+  gruppenWeg(q, f, v, nur = null) {
+    const { teile: T } = this.s, u = this.form.u, sperren = (this.s.schale ? [] : (this.s.schalen || []).map(e => this.schalenFeld(e))).concat(q, v || []), weit = Math.max(f.x1 - f.x0, f.y1 - f.y0);
+    for (const l of this.gruppen().values()) {
+      if (l.length < 2 || T[l[0]].fest || T[l[0]].a || nur && !nur.has(l[0])) continue; const k = this.kasten(l), auf = (e, x, y) => k.x0 + x < e.x1 && k.x1 + x > e.x0 && k.y0 + y < e.y1 && k.y1 + y > e.y0; if (!auf(q, 0, 0)) continue;
+      suche: for (let r = 0.2 * u; r < weit; r += 0.2 * u) for (let w = 0; w < 32; w++) { const x = Math.cos(w * Math.PI / 16) * r, y = Math.sin(w * Math.PI / 16) * r; if (k.x0 + x < f.x0 || k.x1 + x > f.x1 || k.y0 + y < f.y0 || k.y1 + y > f.y1 || sperren.some(e => auf(e, x, y))) continue; this.verschiebe(l, x, y); break suche; }
     }
+  }
+  // Einzelne Teile, für die weg(x, y, r) gilt, auf den nächsten freien Fleck legen. Was außerhalb des Rahmens lag, kommt nicht hinein.
+  weiche(weg, v, f, weit, nur = null) {
+    const { B, H, teile: T } = this.s, u = this.form.u, m = 0.45 * u, schale = this.s.schale ? () => false : this.unterSchalen(this.s.schalen || []), vorlage = v ? inRechteck(v) : () => false, zahl = new Map(), R = weit + 9 * u, z = 2 * u, feld = new Map(), wo = t => Math.floor(t.x / z) * 8192 + Math.floor(t.y / z);
+    T.forEach(t => { zahl.set(t.g, (zahl.get(t.g) || 0) + 1); if (!t.a) { const s = wo(t); feld.has(s) ? feld.get(s).push(t) : feld.set(s, [t]); } });
+    T.forEach((t, i) => {
+      if (t.a || t.fest || nur && !nur.has(i) || zahl.get(t.g) > 1 || !weg(t.x, t.y, 0.35 * u)) return; const innen = t.x > -m && t.x < B + m && t.y > -m && t.y < H + m; let best = null;
+      for (let r = 0.3 * u; r < R; r += 0.3 * u) { if (best && r / u > best[0]) break; for (let w = 0; w < 24; w++) {
+        const x = t.x + Math.cos(w * Math.PI / 12) * r, y = t.y + Math.sin(w * Math.PI / 12) * r; if (x < f.x0 + m || x > f.x1 - m || y < f.y0 + m || y > f.y1 - m || !innen && x > -m && x < B + m && y > -m && y < H + m || weg(x, y, 0.45 * u) || vorlage(x, y, 0.45 * u) || schale(x, y, 0.45 * u)) continue;
+        let p = r / u; const a = Math.floor(x / z), b = Math.floor(y / z); for (let j = a - 1; j <= a + 1; j++) for (let k = b - 1; k <= b + 1; k++) for (const o of feld.get(j * 8192 + k) || []) { const d = Math.hypot(o.x - x, o.y - y) / u; if (o !== t && d < 0.95) p += (0.95 - d) * 24; } if (!best || p < best[0]) best = [p, x, y];
+      } }
+      if (!best) return; const alt = feld.get(wo(t)); alt.splice(alt.indexOf(t), 1); t.x = best[1]; t.y = best[2]; const s = wo(t); feld.has(s) ? feld.get(s).push(t) : feld.set(s, [t]);
+    });
   }
   // Alle Schalen zurück in die Reihe, nachdem sich der Tisch geändert hat
   tischNeu(q, seiten) { this.s.basis = { ...q }; this.s.tisch = { ...q }; for (const e of this.s.schalen || []) e.frei = false; this.ordneSchalen(seiten); }

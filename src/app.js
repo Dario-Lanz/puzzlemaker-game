@@ -129,7 +129,17 @@ const randKnopf = () => !jetzt.spiel.randFertig() && !jetzt.spiel.s.schale;
 // ---------- Schale: Auswahl nach Rand und Farben ----------
 tisch.auswahlHoehe = () => $("schale").offsetHeight;
 tisch.sicher = () => $("schale").classList.contains("seite") ? parseFloat(getComputedStyle($("schale")).paddingRight) - 8 || 0 : 0;
-tisch.vorlageOrt = () => $("vorlage").hidden ? null : $("vorlage").getBoundingClientRect();
+tisch.vorlageOrt = () => $("vorlage").hidden ? null : $("vorlage").ort;
+// Liegt die Vorlage auf einer Schale, gleitet sie auf den nächsten freien Platz. Ist nirgends Platz, bleibt sie
+tisch.vorlageWeicht = () => {
+  const k = $("vorlage"), r = tisch.vorlageOrt(); if (!r || !tisch.feldAn()) return; const g = tisch.feldGroesse() * tisch.v.k, l = tisch.schalen().map(q => [tisch.v.x + q.x * tisch.v.k, tisch.v.y + q.y * tisch.v.k]), v = einst.vorlage, b0 = $("puzzle").clientWidth, h0 = $("puzzle").clientHeight;
+  const frei = (x, y) => l.every(([X, Y]) => X + g * 0.52 <= x || X - g * 0.52 >= x + r.width || Y + g * 0.42 + 14 <= y || Y - g * 0.44 >= y + r.height); if (frei(r.left, r.top)) return;
+  const x0 = 8, x1 = tisch.frei.b - r.width - 16, y0 = $("leiste").offsetHeight + 16, y1 = tisch.frei.o + tisch.frei.h - r.height - 16; let best = null;
+  for (let a = 0; a <= 60; a++) for (let b = 0; b <= 60; b++) { const x = x0 + (x1 - x0) * a / 60, y = y0 + (y1 - y0) * b / 60, w = Math.hypot(x - r.left, y - r.top); if (x1 >= x0 && y1 >= y0 && (!best || w < best[0]) && frei(x, y)) best = [w, x, y]; }
+  if (!best) return; v.x = (best[1] + r.width / 2) / b0; v.y = (best[2] + r.height / 2) / h0; k.classList.add("gleitet"); setTimeout(() => k.classList.remove("gleitet"), 360); vorlage(); setze("vorlage", v);
+};
+// Vorlage eingeblendet oder bewegt, oder der ganze Tisch ist wieder zu sehen
+const vorlageLiegt = still => { if (einst.verdraengt) tisch.macheVorlageFrei(still); else if (einst.schaleSchiebt) tisch.vorlageWeicht(); };
 let neueSchalen = false;
 $("fenster").addEventListener("close", () => { const q = jetzt?.spiel && !jetzt.spiel.s.schale && tisch.schalen().at(-1); if (neueSchalen && q && !tisch.siehtSchale(q)) sage(t("schaleAbseits"), 6000); neueSchalen = false; });
 tisch.nameNeu = id => t("schaleName", id);
@@ -179,7 +189,7 @@ function vorlage() {
   if (k.bild !== q) { k.bild = q; const f = Math.min(1, 1100 / Math.max(q.width, q.height)); l.width = q.width * f; l.height = q.height * f; const c = l.getContext("2d"); c.imageSmoothingQuality = "high"; c.drawImage(q, 0, 0, l.width, l.height); $("vorlageZu").innerHTML = bild("x"); $("vorlageZu").setAttribute("aria-label", t("vorlageZu")); $("vorlageZu").dataset.a = "vorlage"; }
   if (!v.b) { const s = jetzt.spiel.s; v.b = Math.max(0.16, s.B * tisch.v.k * 0.62 / b0); v.x = (tisch.v.x + s.B / 2 * tisch.v.k) / b0; v.y = (tisch.v.y + s.H / 2 * tisch.v.k) / h0; }
   const b = Math.max(110, Math.min(v.b * b0, b0 * 0.92, (h0 - 90) * 0.92 * r)), h = b / r, oben = $("leiste").offsetHeight + 16, x = Math.max(8, Math.min(b0 - b - 16, v.x * b0 - b / 2)), y = Math.max(oben, Math.min(h0 - h - 16, v.y * h0 - h / 2));
-  Object.assign(k.style, { left: x + "px", top: y + "px", width: b + "px", height: h + "px" });
+  Object.assign(k.style, { left: x + "px", top: y + "px", width: b + "px", height: h + "px" }); k.ort = { left: x, top: y, right: x + b, bottom: y + h, width: b, height: h };
 }
 {
   const k = $("vorlage"), z = new Map(); let g = null;
@@ -192,9 +202,9 @@ function vorlage() {
     else { const f = g.ab && m.ab ? Math.max(110 / g.b, m.ab / g.ab) : 1; v.b = g.b * f / g.b0; v.x = (m.x + (g.mx - g.x) * f) / g.b0; v.y = (m.y + (g.my - g.y) * f) / g.h0; }
     vorlage();
   });
-  for (const n of ["pointerup", "pointercancel"]) k.addEventListener(n, e => { if (z.delete(e.pointerId)) { if (z.size) fasse(false); else setze("vorlage", einst.vorlage); } });
+  for (const n of ["pointerup", "pointercancel"]) k.addEventListener(n, e => { if (z.delete(e.pointerId)) { if (z.size) fasse(false); else { setze("vorlage", einst.vorlage); vorlageLiegt(); } } });
   for (const n of ["touchstart", "touchmove", "gesturestart", "gesturechange", "contextmenu"]) k.addEventListener(n, e => { if (!e.target.closest("button")) e.preventDefault(); }, { passive: false });
-  k.addEventListener("wheel", e => { e.preventDefault(); const v = einst.vorlage, b0 = $("puzzle").clientWidth; v.b = Math.max(110 / b0, Math.min(0.92, v.b * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * (e.ctrlKey ? 0.012 : 0.003)))); vorlage(); clearTimeout(spaet2); spaet2 = setTimeout(() => setze("vorlage", v), 300); }, { passive: false }); let spaet2 = 0;
+  k.addEventListener("wheel", e => { e.preventDefault(); const v = einst.vorlage, b0 = $("puzzle").clientWidth; v.b = Math.max(110 / b0, Math.min(0.92, v.b * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * (e.ctrlKey ? 0.012 : 0.003)))); vorlage(); clearTimeout(spaet2); spaet2 = setTimeout(() => { setze("vorlage", v); vorlageLiegt(); }, 300); }, { passive: false }); let spaet2 = 0;
   addEventListener("resize", () => { if (jetzt) setTimeout(vorlage, 60); });
 }
 // Blass, solange der ganze Tisch zu sehen ist
@@ -245,10 +255,12 @@ function geschafft() {
   g.innerHTML = `<h2>${t("geschafft")}</h2><p>${t("geschafftInfo", jetzt.spiel.n)}</p><div><button class="knopf" data-a="fugen">${t(tisch.ohneFugen ? "mitFugen" : "ohneFugen")}</button><button class="knopf" data-a="nochmal">${t("nochmal")}</button><button class="knopf haupt" data-a="start">${t("neu")}</button></div>`;
 }
 function randPruefen() { if (jetzt?.spiel && !jetzt.spiel.fertig() && $("hilfen") && !!$("leiste").querySelector("[data-a=nurRand]") !== randKnopf()) leiste(); }
+// Ist der ganze Tisch zu sehen, soll unter der Vorlage nichts liegen. Vergrößert bleibt alles, wo es ist.
+let ruhig = 0;
 function melde(art) {
   if (art === "greifen") ton.wecke();
   else if (art === "klick") { if (einst.ton) ton.klick(); }
-  else if (art === "sicht") ganz();
+  else if (art === "sicht") { ganz(); clearTimeout(ruhig); ruhig = setTimeout(() => { if (jetzt?.spiel && tisch.spiel && !tisch.film && tisch.istGanz()) vorlageLiegt(true); }, 350); }
   else if (art === "sieb") auswahlleiste();
   else if (art === "ziel") zeigeZiel();
   else if (art === "sammeln") { sammelhinweis(); auswahlleiste(); }
@@ -264,7 +276,7 @@ function melde(art) {
 // ---------- Menü und Anleitung ----------
 const menue = () => fenster(titel("menue") + (jetzt ? punkt("zu", "weiter", "weiter", "", true) : "") + punkt("anleitung", "frage", "anleitung") + punkt("unterlage", "tisch", "unterlage", "unterlageInfo") + punkt("einstellungen", "regler", "einstellungen") + (jetzt ? punkt("start", "spaeter", "spaeter", "spaeterInfo") + punkt("abbrechen", "kreuz", "abbrechen", "abbrechenInfo") : `<button class="knopf" data-a="zu">${t("schliessen")}</button>`));
 const ordnung = () => fenster(titel("ordnung") + punkt("ordnen", "ordnen", "aufraeumen", "aufraeumenInfo") + (jetzt.spiel.randFertig() ? "" : punkt("rand", "rand", "rand", "randInfo")) + punkt("unordnung", "unordnung", "unordnung", "unordnungInfo") + `<button class="knopf" data-a="zu">${t("schliessenX")}</button>`);
-const einstellungen = () => { const y = $("fenster").scrollTop; fenster(titel("einstellungen", "menue") + schalter("ton", "", einst.ton) + schalter("umrisse", "umrisseInfo", einst.umrisse) + schalter("wach", "", einst.wach) + auswahl("naehe", ["genau", "normal", "leicht"]) + auswahl("licht", ["auto", "hell", "dunkel"]) + (feinerZeiger() ? auswahl("scrollen", ["auto", "schiebt", "zoomt"]) : "")); $("fenster").scrollTop = y; };
+const einstellungen = () => { const y = $("fenster").scrollTop; fenster(titel("einstellungen", "menue") + schalter("ton", "", einst.ton) + schalter("umrisse", "umrisseInfo", einst.umrisse) + schalter("verdraengt", "verdraengtInfo", einst.verdraengt) + schalter("schaleSchiebt", "schaleSchiebtInfo", einst.schaleSchiebt) + schalter("wach", "", einst.wach) + auswahl("naehe", ["genau", "normal", "leicht"]) + auswahl("licht", ["auto", "hell", "dunkel"]) + (feinerZeiger() ? auswahl("scrollen", ["auto", "schiebt", "zoomt"]) : "")); $("fenster").scrollTop = y; };
 const unterlagen = () => { const m = muster(); fenster(titel("unterlage", "menue") + `<div class="unterlagen">${Object.keys(m).map(n => `<button data-a="unterlageWahl" data-w="${n}" aria-pressed="${einst.unterlage === n}"><img src="${m[n]}" alt="">${t(n)}</button>`).join("")}</div><button class="knopf haupt" data-a="zu">${t("schliessen")}</button>`); };
 let steinPfad = "";
 function stein() { if (!steinPfad) { const f = zerlege({ B: 156, H: 156, spalten: 3, zeilen: 3, startwert: 4 }).teile[4]; let d = ""; zeichnePfad({ moveTo: (x, y) => { d += `M${x} ${y}`; }, bezierCurveTo: (...a) => { d += `C${a.map(x => x.toFixed(1)).join(" ")}`; } }, f.seiten, f.hx - 100, f.hy - 60); steinPfad = d + "z"; } return `<path class="stein" d="${steinPfad}"/>`; }
@@ -286,8 +298,8 @@ const TUN = {
   abbrechen: () => frage("abbrechenFrage", "abbrechenWarnung", "abbrechenJa"), abbrechenJa: () => verlasse(true),
   schnitt: e => { if (e.k === "drehen") schnitt.drehen = !schnitt.drehen; else if (e.k === "hoch") schnitt.hoch = e.w === "hoch"; else schnitt[e.k] = e.k === "teile" ? +e.w : e.w; zeichneWahl(); maleSchnitt(true); },
   nochmal,
-  generiere, schalte: e => { setze(e.k, !einst[e.k]); if (e.k === "wach") wachen(); if (e.k === "ton" && einst.ton) { ton.wecke(); setTimeout(ton.klick, 60); } tisch.alt = true; tisch.neu(); einstellungen(); }, waehle: e => { setze(e.k, e.w); aussehen(); einstellungen(); },
-  vorlage: () => { setze("vorlage", { ...einst.vorlage, an: !einst.vorlage.an }); leiste(); },
+  generiere, schalte: e => { setze(e.k, !einst[e.k]); if (e.k === "wach") wachen(); if (e.k === "ton" && einst.ton) { ton.wecke(); setTimeout(ton.klick, 60); } if (e.k === "verdraengt" && einst.verdraengt) tisch.macheVorlageFrei(); if (e.k === "schaleSchiebt" && einst.schaleSchiebt) tisch.macheSchalenFrei(); tisch.alt = true; tisch.neu(); einstellungen(); }, waehle: e => { setze(e.k, e.w); aussehen(); einstellungen(); },
+  vorlage: () => { setze("vorlage", { ...einst.vorlage, an: !einst.vorlage.an }); leiste(); vorlageLiegt(); },
   unterlage: unterlagen, unterlageWahl: e => { setze("unterlage", e.w); tisch.alt = true; tisch.neu(); for (const b of $("fenster").querySelectorAll("[data-w]")) b.setAttribute("aria-pressed", b.dataset.w === e.w); }, schrittZurueck: () => tisch.schrittZurueck(), schrittVor: () => tisch.schrittVor(),
   vorschau: () => { tisch.vorschau = !tisch.vorschau; tisch.alt = true; tisch.neu(); leiste(); }, ordnung, rand: () => { zu(); tisch.ordne("rand"); }, ordnen: () => { zu(); tisch.ordne("ordnen"); }, unordnung: () => { zu(); tisch.ordne("unordnung"); },
   schalen: () => schalenFenster(), schale: () => { tisch.setzeSchale(true); leiste(); }, sieb: e => tisch.setzeSieb(e.w), ansicht: e => { zu(); tisch.setzeSchale(e.w === "rand"); leiste(); },
