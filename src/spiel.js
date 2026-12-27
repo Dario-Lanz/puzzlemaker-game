@@ -40,17 +40,24 @@ export class Spiel {
   }
   // Randteile legen sich mit ihrer geraden Kante an die Linie des Rahmens, Ecken an beide.
   // Das verrät nicht, ob die Stelle stimmt: Es zählt nur, dass die gerade Kante nach außen zeigt.
-  schmiege(l, tol) {
-    const { B, H, spalten, zeilen, teile: T } = this.s, F = this.form.teile, u = this.form.u; let mx = null, my = null; if (T[l[0]].fest || T[l[0]].a || T[l[0]].v) return false;
+  // los: Richtungen, in denen das Teil gerade vom Rand weggezogen wurde. Dort bleibt es frei.
+  schmiege(l, tol, los = {}) {
+    if (this.s.teile[l[0]].fest || this.s.teile[l[0]].a || this.s.teile[l[0]].v) return false;
+    let [mx, my] = this.zurLinie(l, tol); if (los.x) mx = null; if (los.y) my = null;
+    if (mx === null && my === null) return false; this.verschiebe(l, mx || 0, my || 0); return true;
+  }
+  // Weg der geraden Kanten bis zur Linie, null heißt zu weit weg. vx, vy: Lage um so viel versetzt betrachten
+  zurLinie(l, tol, vx = 0, vy = 0) {
+    const { B, H, spalten, zeilen, teile: T } = this.s, F = this.form.teile, u = this.form.u; let mx = null, my = null;
     for (const i of l) {
-      const t = T[i], f = F[i], s = i % spalten, z = Math.floor(i / spalten);
+      const t = { x: T[i].x + vx, y: T[i].y + vy, r: T[i].r }, f = F[i], s = i % spalten, z = Math.floor(i / spalten);
       if (t.x < -u * 0.6 || t.y < -u * 0.6 || t.x > B + u * 0.6 || t.y > H + u * 0.6) continue;
       for (const [da, x, y] of [[s === 0, -f.hx, 0], [s === spalten - 1, B - f.hx, 0], [z === 0, 0, -f.hy], [z === zeilen - 1, 0, H - f.hy]]) {
         if (!da) continue; const [kx, ky] = dreh(t.r, x, y), quer = Math.abs(kx) > Math.abs(ky), d = quer ? (kx < 0 ? 0 : B) - t.x - kx : (ky < 0 ? 0 : H) - t.y - ky;
         if (Math.abs(d) > tol) continue; if (quer) { if (mx === null || Math.abs(d) < Math.abs(mx)) mx = d; } else if (my === null || Math.abs(d) < Math.abs(my)) my = d;
       }
     }
-    if (mx === null && my === null) return false; this.verschiebe(l, mx || 0, my || 0); return true;
+    return [mx, my];
   }
   // Nach dem Loslassen: einrasten. Liefert die beteiligten Teile oder null.
   raste(g, naehe = NAEHE.normal) {

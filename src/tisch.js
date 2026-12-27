@@ -236,8 +236,14 @@ export class Tisch {
   einrasten(l) {
     const T = this.spiel.s.teile, u = this.spiel.form.u, naehe = NAEHE[this.einst().naehe] || NAEHE.normal; let neu = this.spiel.raste(T[l[0]].g, naehe);
     // Auf kleinen Bildschirmen mindestens 14 Bildpunkte Spielraum
-    if (!neu && this.spiel.schmiege(l, Math.min(0.6 * u, Math.max(0.35 * u, 14 / this.v.k)))) neu = this.spiel.raste(T[l[0]].g, naehe); this.spiel.kleineNachOben(this.spiel.gruppe(T[l[0]].g));
+    if (!neu && this.spiel.schmiege(l, Math.min(0.6 * u, Math.max(0.35 * u, 14 / this.v.k)), this.vomRand(l))) neu = this.spiel.raste(T[l[0]].g, naehe); this.spiel.kleineNachOben(this.spiel.gruppe(T[l[0]].g));
     if (neu) { this.effekte.push({ l: neu.length > 40 ? l : neu, t: performance.now() }); this.schwung = null; this.melde("klick"); }
+  }
+  // Lag das Teil schon am Rand und wurde weggezogen, springt es nicht zurück. Entlang der Linie geschoben bleibt es an ihr, auch bei zittriger Hand.
+  vomRand(l) {
+    const a = this.vorher?.teile[l[0]], t = this.spiel.s.teile[l[0]]; if (!a || a.a || a.v || a.r !== t.r) return {};
+    const dx = t.x - a.x, dy = t.y - a.y, [x, y] = this.spiel.zurLinie(l, 0.5, -dx, -dy), weg = (q, laengs) => Math.abs(q) * this.v.k > 6 && Math.abs(q) * 2 > Math.abs(laengs);
+    return { x: x !== null && weg(dx, dy), y: y !== null && weg(dy, dx) };
   }
   // ---------- Zurück und Vor ----------
   abbild() { const s = this.spiel.s; return { teile: s.teile.map(t => ({ ...t })), tisch: { ...s.tisch }, schale: !!s.schale, fach: s.fach, basis: s.basis && { ...s.basis }, schalen: (s.schalen || []).map(q => ({ ...q })) }; }
