@@ -129,6 +129,9 @@ const randKnopf = () => !jetzt.spiel.randFertig() && !jetzt.spiel.s.schale;
 // ---------- Schale: Auswahl nach Rand und Farben ----------
 tisch.auswahlHoehe = () => $("schale").offsetHeight;
 tisch.sicher = () => $("schale").classList.contains("seite") ? parseFloat(getComputedStyle($("schale")).paddingRight) - 8 || 0 : 0;
+tisch.vorlageOrt = () => $("vorlage").hidden ? null : $("vorlage").getBoundingClientRect();
+let neueSchalen = false;
+$("fenster").addEventListener("close", () => { const q = jetzt?.spiel && !jetzt.spiel.s.schale && tisch.schalen().at(-1); if (neueSchalen && q && !tisch.siehtSchale(q)) sage(t("schaleAbseits"), 6000); neueSchalen = false; });
 tisch.nameNeu = id => t("schaleName", id);
 // Über welchem Knopf schwebt der Finger? Eigene Schale, "neu", "da" für die übrige Leiste, null daneben
 tisch.knopfUnter = p => {
@@ -157,10 +160,10 @@ function auswahlleiste() {
 }
 function zeigeZiel() { for (const b of $("schale").querySelectorAll("[data-w], .plus")) b.classList.toggle("ziel", tisch.ziel === "neu" ? b.classList.contains("plus") : tisch.ziel > 0 && b.dataset.w === "s" + tisch.ziel); }
 function sammelhinweis() { const k = $("sammeln"), q = tisch.sammelt && tisch.schaleMit(tisch.sammelt); k.hidden = !q; if (!q) return; k.innerHTML = `<i></i><p></p><button class="knopf haupt" data-a="sammle" data-id="0">${t("schliessen")}</button>`; k.children[0].style.background = FARBEN[q.farbe]; k.children[1].textContent = t("sammelnInfo", q.name); k.style.top = $("leiste").offsetHeight + 10 + "px"; }
-// Fenster: Ansicht wählen, eigene Schalen verwalten
+// Fenster: eigene Schalen verwalten, darunter der Wechsel zum automatischen Sortieren und zurück
 function schalenFenster() {
-  const s = jetzt.spiel.s, l = tisch.schalen(), z = tisch.zaehleSchalen(), y = $("fenster").open ? $("fenster").scrollTop : 0, a = (w, an) => `<button data-a="ansicht" data-w="${w}" aria-pressed="${an}">${bild(w === "rand" ? "amRand" : "aufTisch")}<span>${t(w === "rand" ? "amRand" : "aufTisch")}<small>${t(w === "rand" ? "amRandInfo" : "aufTischInfo")}</small></span></button>`;
-  fenster(titel("schalen") + `<p class="leise">${t("schalenInfo")}</p><div class="reihe ansicht">${a("rand", !!s.schale)}${a("tisch", !s.schale)}</div><h3>${t("eigeneSchalen")}</h3>${l.length ? "" : `<p class="leise">${t("schalenLeer")}</p>`}<div class="schalenliste">${l.map(q => `<div><button data-a="faerbe" data-id="${q.id}" class="punktfarbe" aria-label="${t("farbeAendern")}"><i></i></button><input type="text" maxlength="20" autocomplete="off" enterkeyhint="done" data-id="${q.id}" aria-label="${t("nameSchale")}"><span class="leise">${z[q.id] || 0}</span><button data-a="schaleWegFrage" data-id="${q.id}" class="kreuz" aria-label="${t("loeschen")}">${bild("x")}</button></div>`).join("")}</div><button class="knopf" data-a="schaleNeuF">${bild("plus")}${t("schaleNeu")}</button><button class="knopf haupt" data-a="zu">${t("schliessen")}</button>`);
+  const s = jetzt.spiel.s, l = tisch.schalen(), z = tisch.zaehleSchalen(), y = $("fenster").open ? $("fenster").scrollTop : 0;
+  fenster(titel("schalen") + `<p class="leise">${t(l.length ? "schalenInfo" : "schalenLeer")}</p><div class="schalenliste">${l.map(q => `<div><button data-a="faerbe" data-id="${q.id}" class="punktfarbe" aria-label="${t("farbeAendern")}"><i></i></button><input type="text" maxlength="20" autocomplete="off" enterkeyhint="done" data-id="${q.id}" aria-label="${t("nameSchale")}"><span class="leise">${z[q.id] || 0}</span><button data-a="schaleWegFrage" data-id="${q.id}" class="kreuz" aria-label="${t("loeschen")}">${bild("x")}</button></div>`).join("")}</div><button class="knopf neu" data-a="schaleNeuF">${bild("plus")}${t("schaleNeu")}</button><button class="punkt ansicht" data-a="ansicht" data-w="${s.schale ? "tisch" : "rand"}">${bild(s.schale ? "aufTisch" : "amRand")}<span><b>${t(s.schale ? "aufTisch" : "amRand")}</b><small>${t(s.schale ? "aufTischInfo" : "amRandInfo")}</small></span></button><button class="knopf haupt" data-a="zu">${t("schliessen")}</button>`);
   $("fenster").querySelectorAll(".schalenliste > div").forEach((d, i) => { d.querySelector("i").style.background = FARBEN[l[i].farbe]; const e = d.querySelector("input"); e.value = l[i].name; e.addEventListener("change", () => { tisch.benenne(l[i].id, e.value); e.value = tisch.schaleMit(l[i].id)?.name || ""; sammelhinweis(); }); e.addEventListener("keydown", x => { if (x.key === "Enter") e.blur(); }); }); $("fenster").scrollTop = y;
 }
 // Bei sehr kleinen Teilen die Schale anbieten
@@ -288,7 +291,7 @@ const TUN = {
   unterlage: unterlagen, unterlageWahl: e => { setze("unterlage", e.w); tisch.alt = true; tisch.neu(); for (const b of $("fenster").querySelectorAll("[data-w]")) b.setAttribute("aria-pressed", b.dataset.w === e.w); }, schrittZurueck: () => tisch.schrittZurueck(), schrittVor: () => tisch.schrittVor(),
   vorschau: () => { tisch.vorschau = !tisch.vorschau; tisch.alt = true; tisch.neu(); leiste(); }, ordnung, rand: () => { zu(); tisch.ordne("rand"); }, ordnen: () => { zu(); tisch.ordne("ordnen"); }, unordnung: () => { zu(); tisch.ordne("unordnung"); },
   schalen: () => schalenFenster(), schale: () => { tisch.setzeSchale(true); leiste(); }, sieb: e => tisch.setzeSieb(e.w), ansicht: e => { zu(); tisch.setzeSchale(e.w === "rand"); leiste(); },
-  schaleNeu: () => tisch.neueSchale(), schaleNeuF: () => { tisch.neueSchale(); schalenFenster(); }, faerbe: e => { tisch.faerbe(+e.id); schalenFenster(); sammelhinweis(); }, sammle: e => tisch.sammle(tisch.sammelt === +e.id ? 0 : +e.id),
+  schaleNeu: () => tisch.neueSchale(), schaleNeuF: () => { tisch.neueSchale(); schalenFenster(); neueSchalen = true; }, faerbe: e => { tisch.faerbe(+e.id); schalenFenster(); sammelhinweis(); }, sammle: e => tisch.sammle(tisch.sammelt === +e.id ? 0 : +e.id),
   schaleWegFrage: e => { if (tisch.zaehleSchalen()[e.id]) frage("schaleWegFrage", "schaleWegInfo", "schaleWeg", e.id); else TUN.schaleWeg(e); }, schaleWeg: e => { tisch.loescheSchale(+e.id); schalenFenster(); }, vorschlagWeg: () => { $("vorschlag").hidden = true; $("vorschlag").dataset.weg = jetzt?.id; }, nurRand: () => { tisch.setzeNurRand(!tisch.nurRand); leiste(); }, alles: () => { if (tisch.istGanz()) sage(t("allesDa")); tisch.einpassen(); },
   fugen: () => { tisch.ohneFugen = !tisch.ohneFugen; tisch.neu(); geschafft(); }, neuLaden: () => location.reload(),
 };

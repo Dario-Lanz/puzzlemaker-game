@@ -14,12 +14,42 @@ export const Feldschalen = {
 
   // ---------- Ändern ----------
   aendere(tun) {
-    if (this.halt || this.film) return; const vor = JSON.stringify(this.spiel.s.tisch), da = this.schaleAn(), ganz = this.folgt; this.merke(); const e = tun(); this.schaleNeu(); this.schritt();
-    if (da !== this.schaleAn()) this.melde("schale"); if (ganz || vor !== JSON.stringify(this.spiel.s.tisch)) this.einpassen(); this.alt = true; this.neu(); this.melde("stand"); return e;
+    if (this.halt || this.film) return; const da = this.schaleAn(), orte = this.schalenOrte(); this.merke(); const e = tun(); this.stelleSchalen(orte); this.entzerre(); this.schaleNeu(); this.schritt();
+    if (da !== this.schaleAn()) this.melde("schale"); this.alt = true; this.neu(); this.melde("stand"); return e;
   },
+  schalenOrte() { return new Map(this.schalen().filter(q => q.x || q.y).map(q => [q, [q.x, q.y]])); },
+  // Neue Schalen auf einen freien Platz stellen, am liebsten im sichtbaren Bereich. orte: bisherige Plätze, die bleiben
+  stelleSchalen(orte = new Map()) {
+    const S = this.spiel, l = this.schalen(); if (S.s.schale || !l.some(q => !q.frei)) return; const neu = l.filter(q => !q.frei); for (const q of neu) q.frei = true; S.ordneSchalen();
+    for (const [q, o] of orte) if (neu.includes(q)) [q.x, q.y] = o;
+    for (const q of neu) if (!orte.has(q)) { const da = l.filter(e => e !== q && (!neu.includes(e) || orte.has(e) || neu.indexOf(e) < neu.indexOf(q))), o = this.freierPlatz(this.sichtbarBei(this.v), this.v.k, da) || this.freierPlatz(this.sichtbarBei(this.passend()), this.passK, da); if (o) [q.x, q.y] = o; else q.frei = false; }
+    S.ordneSchalen(); S.raeume(neu.filter(q => q.frei), this.flaeche());
+  },
+  // Überdecken sich Schalen, weicht die spätere auf den nächsten freien Platz aus. vorn bleibt in jedem Fall stehen
+  entzerre(vorn = null) {
+    if (!this.feldAn()) return; const l = this.schalen().slice().sort((a, b) => (b === vorn) - (a === vorn)), g = this.spiel.schaleWelt(), f = this.sichtbarBei(this.passend()), weg = [];
+    l.forEach((q, i) => { const da = l.slice(0, i); if (!da.some(e => Math.abs(e.x - q.x) < 0.8 * g && Math.abs(e.y - q.y) < 0.7 * g)) return; const o = this.freierPlatz(f, this.passK, l.filter(e => e !== q), q); if (o) { [q.x, q.y] = o; q.frei = true; weg.push(q); } });
+    this.spiel.raeume(weg, this.flaeche());
+  },
+  // Platz im Bereich f mit den wenigsten Teilen darunter, nie auf dem Rahmen oder einer anderen Schale. nah: möglichst dicht bei dieser Stelle
+  freierPlatz(f, k, da, nah = null) {
+    const { B, H, teile: T } = this.spiel.s, g = this.spiel.schaleWelt(), u = this.spiel.form.u, z = 14 / k, x0 = f.x0 + 0.56 * g, x1 = f.x1 - 0.56 * g, y0 = f.y0 + Math.max(0.42 * g, 0.32 * g + z), y1 = f.y1 - 0.4 * g - z; if (x1 < x0 || y1 < y0) return null;
+    const zahl = new Map(); for (const t of T) zahl.set(t.g, (zahl.get(t.g) || 0) + 1); const lose = T.filter(t => !t.a && !t.fest), V = this.vorlageOrt?.(), n = 36; let best = null;
+    for (let a = 0; a <= n; a++) for (let b = 0; b <= n; b++) {
+      const x = x0 + (x1 - x0) * a / n, y = y0 + (y1 - y0) * b / n; if (x > -0.54 * g && x < B + 0.54 * g && y > -0.4 * g - z && y < H + 0.42 * g) continue; if (da.some(q => Math.abs(q.x - x) < 1.06 * g && Math.abs(q.y - y) < g)) continue;
+      let w = 0; for (const t of lose) if (Math.abs(t.x - x) < 0.5 * g + 0.3 * u && Math.abs(t.y - y) < 0.44 * g + 0.3 * u) w += zahl.get(t.g) > 1 ? 6 : 1;
+      if (V) { const X = this.v.x + x * this.v.k, Y = this.v.y + y * this.v.k, r = g * this.v.k / 2; if (X + r > V.left && X - r < V.right && Y + r > V.top && Y - r < V.bottom) w += 40; }
+      if (nah) w = 0.2 * w + 8 * Math.hypot(nah.x - x, nah.y - y) / g;
+      // Bei Gleichstand nah am Rand des Bereichs und bei den anderen Schalen
+      w += 0.5 * Math.min(a, n - a, b, n - b) / n; if (da.length) w += Math.min(...da.map(q => Math.hypot(q.x - x, q.y - y))) / Math.hypot(x1 - x0, y1 - y0); if (!best || w < best[0]) best = [w, x, y];
+    }
+    return best && [best[1], best[2]];
+  },
+  // Ist diese Schale gerade ganz zu sehen?
+  siehtSchale(q) { const g = this.spiel.schaleWelt() * 0.4, s = this.sichtbarBei(this.v); return q.x - g > s.x0 && q.x + g < s.x1 && q.y - g > s.y0 && q.y + g < s.y1; },
   baueSchale() { const l = this.schalen(), zahl = FARBEN.map((_, i) => l.filter(q => q.farbe === i).length), id = l.reduce((m, q) => Math.max(m, q.id), 0) + 1; return this.spiel.neueSchale(this.nameNeu?.(id) || String(id), zahl.indexOf(Math.min(...zahl)), this.seiten); },
   neueSchale() { return this.aendere(() => this.baueSchale()); },
-  loescheSchale(id) { if (this.sammelt === id) this.sammle(0); this.aendere(() => { this.spiel.loescheSchale(id, this.seiten); if (this.sieb === "s" + id) this.sieb = "alle"; }); },
+  loescheSchale(id) { if (this.sammelt === id) this.sammle(0); this.aendere(() => { this.spiel.loescheSchale(id, this.seiten); if (!this.spiel.s.schale) this.spiel.raeume(this.schalen(), this.flaeche()); if (this.sieb === "s" + id) this.sieb = "alle"; }); },
   benenne(id, name) { const q = this.schaleMit(id); name = name.trim().slice(0, 20); if (q && name && name !== q.name) this.aendere(() => { q.name = name; }); },
   faerbe(id) { const q = this.schaleMit(id); if (q) this.aendere(() => { q.farbe = FARBEN.map((_, i) => (q.farbe + 1 + i) % FARBEN.length).find(i => !this.schalen().some(e => e.farbe === i)) ?? (q.farbe + 1) % FARBEN.length; }); },
   // Einsammeln: angetippte Teile wandern in diese Schale, 0 beendet es
@@ -45,7 +75,7 @@ export const Feldschalen = {
     for (const f of this.fliegt) { const n = this.schalenOrt(f.id); if (!n) continue; const q = klemme((t - f.t) / 340, 0, 1), k = q * q * (3 - 2 * q); this.einzeln(c, f.i, f.ort[0] + (n[0] - f.ort[0]) * k, f.ort[1] + (n[1] - f.ort[1]) * k - Math.sin(Math.PI * k) * 40, f.ort[2] * (1 - 0.6 * k), f.w + (T[f.i].r * Math.PI / 2 - f.w) * k); } this.neu();
   },
 
-  // ---------- Finger auf einer Schale: antippen öffnet, ziehen verschiebt ----------
+  // ---------- Finger auf einer Schale: antippen öffnet, ziehen verschiebt. Teile darunter weichen aus ----------
   feldRunter(e, p, q) { const [x, y] = this.welt(p.x, p.y); this.modus = "feld"; this.feld = { id: e.pointerId, q, x: p.x, y: p.y, dx: q.x - x, dy: q.y - y, zieht: false }; },
   feldBewegt(e, p) {
     const f = this.feld; if (e.pointerId !== f.id) return; if (!f.zieht) { if (Math.hypot(p.x - f.x, p.y - f.y) < 9) return; f.zieht = true; this.merke(); this.alt = true; }
@@ -53,7 +83,7 @@ export const Feldschalen = {
     // Rand der Schale, Schild und Anzahl bleiben sichtbar
     f.q.x = klemme(x + f.dx, t.x0 + 0.56 * g, t.x1 - 0.56 * g); f.q.y = klemme(y + f.dy, t.y0 + Math.max(0.42 * g, 0.32 * g + z), t.y1 - 0.4 * g - z); f.q.frei = true; this.neu();
   },
-  feldHoch(e) { const f = this.feld; if (e.pointerId === f.id) { this.feld = null; this.modus = "warten"; if (f.zieht) { this.schritt(); this.alt = true; this.melde("stand"); } else if (e.type === "pointerup") this.setzeSieb(this.offen() === f.q.id ? "alle" : "s" + f.q.id); } if (!this.zeiger.size) this.modus = null; this.neu(); },
+  feldHoch(e) { const f = this.feld; if (e.pointerId === f.id) { this.feld = null; this.modus = "warten"; if (f.zieht) { this.spiel.raeume([f.q], this.flaeche()); this.entzerre(f.q); this.schritt(); this.alt = true; this.melde("stand"); } else if (e.type === "pointerup") this.setzeSieb(this.offen() === f.q.id ? "alle" : "s" + f.q.id); } if (!this.zeiger.size) this.modus = null; this.neu(); },
 
   // ---------- Zeichnen ----------
   maleFeld(c, nur = null) {

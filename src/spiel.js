@@ -148,20 +148,35 @@ export class Spiel {
   schaleWelt() { const q = this.s.basis || this.s.tisch; return (this.s.fach || 0.157 * Math.sqrt((q.x1 - q.x0) * (q.y1 - q.y0))) / 1.12; }
   // Schalen stehen in Reihen unter oder rechts neben den Teilen, je nachdem, wobei alles größer bleibt. Der Tisch wächst mit.
   ordneSchalen(seiten = this.s.seiten || 1.4) {
-    const s = this.s, l = s.schalen || []; if (s.schale) return; const b = s.basis ||= { ...s.tisch }; if (!l.length) { s.tisch = { ...b }; return; }
+    const s = this.s, l = s.schalen || []; if (s.schale) return; const b = s.basis ||= { ...s.tisch }; const reihen = l.filter(e => !e.frei); if (!l.length) { s.tisch = { ...b }; return; }
     const w = b.x1 - b.x0, h = b.y1 - b.y0, [fb, fh] = this.sicht || [seiten * 800, 800], gut = q => Math.min(fb / (q.x1 - q.x0), fh / (q.y1 - q.y0));
+    // Selbst hingestellte Schalen brauchen keinen zusätzlichen Platz
+    if (!reihen.length) { s.tisch = { ...b }; s.fach = Math.max(0.157 * Math.sqrt(w * h), Math.min(80, Math.sqrt(0.45 * fb * fh / l.length)) / gut(b)); return; }
     // Alle Reihenlängen unter und neben den Teilen durchrechnen, die mit dem größten Tisch gewinnt.
     // Jede Schale bekommt dabei möglichst 80 Bildpunkte Platz, bei sehr vielen weniger.
     const ziel = Math.min(80, Math.sqrt(0.45 * fb * fh / l.length)), lege = (u, n) => {
-      let g = 0.157 * Math.sqrt(w * h), q, k; for (let r = 0; r < 20; r++) { const d = Math.ceil(l.length / n) * g, mehr = Math.max(0, n * g - (u ? w : h)) / 2; q = u ? { x0: b.x0 - mehr, x1: b.x1 + mehr, y0: b.y0, y1: b.y1 + d } : { x0: b.x0, x1: b.x1 + d, y0: b.y0 - mehr, y1: b.y1 + mehr }; k = gut(q); if (ziel / k <= g * 1.005) break; g = Math.min(ziel / k, 2 * Math.max(w, h)); }
+      let g = 0.157 * Math.sqrt(w * h), q, k; for (let r = 0; r < 20; r++) { const d = Math.ceil(reihen.length / n) * g, mehr = Math.max(0, n * g - (u ? w : h)) / 2; q = u ? { x0: b.x0 - mehr, x1: b.x1 + mehr, y0: b.y0, y1: b.y1 + d } : { x0: b.x0, x1: b.x1 + d, y0: b.y0 - mehr, y1: b.y1 + mehr }; k = gut(q); if (ziel / k <= g * 1.005) break; g = Math.min(ziel / k, 2 * Math.max(w, h)); }
       return { u, g, n, q, k };
     };
-    let best = null; for (let n = 1; n <= l.length; n++) for (const u of [true, false]) { const x = lege(u, n); if (!best || x.k > best.k * 1.001) best = x; }
+    let best = null; for (let n = 1; n <= reihen.length; n++) for (const u of [true, false]) { const x = lege(u, n); if (!best || x.k > best.k * 1.001) best = x; }
     const { u, g, n, q } = best; s.tisch = q; s.fach = g;
-    l.forEach((e, i) => {
-      if (e.frei) return; // selbst hingestellt
-      const reihe = Math.floor(i / n), m = Math.min(n, l.length - reihe * n), lang = (i % n - (m - 1) / 2) * Math.min(g * 1.25, Math.max(g, (u ? w : h) / n)), quer = (reihe + 0.5) * g; [e.x, e.y] = u ? [(b.x0 + b.x1) / 2 + lang, b.y1 + quer] : [b.x1 + quer, (b.y0 + b.y1) / 2 + lang];
+    reihen.forEach((e, i) => {
+      const reihe = Math.floor(i / n), m = Math.min(n, reihen.length - reihe * n), lang = (i % n - (m - 1) / 2) * Math.min(g * 1.25, Math.max(g, (u ? w : h) / n)), quer = (reihe + 0.5) * g; [e.x, e.y] = u ? [(b.x0 + b.x1) / 2 + lang, b.y1 + quer] : [b.x1 + quer, (b.y0 + b.y1) / 2 + lang];
     });
+  }
+  // Einzelne Teile unter diesen Schalen und ihrem Schild rücken auf den nächsten freien Fleck innerhalb von f
+  raeume(schalen, f) {
+    if (!schalen.length) return; const { B, H, teile: T } = this.s, g = this.schaleWelt(), u = this.form.u, alle = this.s.schalen, m = 0.45 * u, unter = (x, y, l, r) => l.some(q => Math.abs(q.x - x) < 0.5 * g + r && y - q.y > -0.42 * g - r && y - q.y < 0.52 * g + r), zahl = new Map();
+    for (const t of T) zahl.set(t.g, (zahl.get(t.g) || 0) + 1);
+    for (const t of T) {
+      if (t.a || t.fest || zahl.get(t.g) > 1 || !unter(t.x, t.y, schalen, 0.35 * u)) continue; let best = null;
+      const nah = T.filter(o => o !== t && !o.a && Math.abs(o.x - t.x) < 2 * g + 4 * u && Math.abs(o.y - t.y) < 2 * g + 4 * u);
+      for (let r = 0.3 * u; r < 1.6 * g + 3 * u; r += 0.3 * u) { if (best && r / u > best[0]) break; for (let w = 0; w < 24; w++) {
+        const x = t.x + Math.cos(w * Math.PI / 12) * r, y = t.y + Math.sin(w * Math.PI / 12) * r; if (x < f.x0 + m || x > f.x1 - m || y < f.y0 + m || y > f.y1 - m || x > -m && x < B + m && y > -m && y < H + m || unter(x, y, alle, 0.45 * u)) continue;
+        let p = r / u; for (const o of nah) { const d = Math.hypot(o.x - x, o.y - y) / u; if (d < 0.95) p += (0.95 - d) * 8; } if (!best || p < best[0]) best = [p, x, y];
+      } }
+      if (best) { t.x = best[1]; t.y = best[2]; }
+    }
   }
   // Alle Schalen zurück in die Reihe, nachdem sich der Tisch geändert hat
   tischNeu(q, seiten) { this.s.basis = { ...q }; this.s.tisch = { ...q }; for (const e of this.s.schalen || []) e.frei = false; this.ordneSchalen(seiten); }

@@ -43,8 +43,8 @@ export const Schale = {
   },
   schaleZahl() { const T = this.spiel.s.teile, l = T.map((_, i) => i).filter(i => T[i].a && !T[i].s), z = { alle: l.length, rand: 0 }; for (const i of l) { if (this.passt(i, "rand")) z.rand++; const f = this.farben().von[i]; z[f] = (z[f] || 0) + 1; } return z; },
   setzeSieb(w) {
-    const da = this.schaleAn(), ganz = this.folgt; this.sieb = w; this.rollen = 0; this.schwungrad = null; this.schaleNeu();
-    if (da !== this.schaleAn()) { this.melde("schale"); if (ganz) this.einpassen(); } else if (da) this.melde("sieb"); this.alt = true; this.neu();
+    const da = this.schaleAn(); this.sieb = w; this.rollen = 0; this.schwungrad = null; this.schaleNeu();
+    if (da !== this.schaleAn()) this.melde("schale"); else if (da) this.melde("sieb"); this.alt = true; this.neu();
   },
   rolleBis() { const m = this.schaleMass(); return Math.max(0, Math.ceil(this.inhalt().length / m.n) * m.q + 14 - (m.seite ? m.h : m.b)); },
   rolle(x) { this.rollen = klemme(x, 0, this.rolleBis()); this.neu(); },
@@ -72,7 +72,7 @@ export const Schale = {
   setzeSchale(an) {
     if (this.halt || this.film || an === !!this.spiel.s.schale) return; if (!an) return this.ordne("unordnung");
     const S = this.spiel, s = S.s, T = s.teile, alt = this.v, von = T.map(t => [alt.x + t.x * alt.k, alt.y + t.y * alt.k, t.r * Math.PI / 2 + t.w]); this.merke(); const hinein = S.inSchale();
-    this.nurRand = false; this.sieb = "alle"; this.rollen = 0; this.schaleNeu(); this.schritt(); this.melde("schale"); if (!this.wenigBewegung) this.flug = { hinein, orte: von, k: alt.k, t: performance.now(), dauer: 620 }; this.einpassen(); this.melde("stand");
+    this.nurRand = false; this.sieb = "alle"; this.rollen = 0; this.schaleNeu(); this.schritt(); this.melde("schale"); if (!this.wenigBewegung) this.flug = { hinein, orte: von, k: alt.k, t: performance.now(), dauer: 620 }; this.alt = true; this.neu(); this.melde("stand");
   },
   maleHinein(c, q) {
     const f = this.flug, m = this.schaleMass(), l = this.inhalt(), s = this.schaleGroesse(m), platz = new Map(l.map((i, j) => [i, j])), T = this.spiel.s.teile, grenze = m.seite ? m.h : m.b;
