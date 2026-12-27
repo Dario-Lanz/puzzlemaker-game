@@ -103,8 +103,9 @@ export class Spiel {
     // Jedes Teil hält einen eigenen Abstand zum Rand, sonst lägen sie dort in einer Reihe
     const abstand = T.map(() => [(0.6 + z() * 0.5) * u, (0.58 + z() * 0.45) * u]);
     for (const t of T) { t.x += (z() - 0.5) * 1.5 * u; t.y += (z() - 0.5) * 1.5 * u; t.w = this.s.drehen ? (z() - 0.5) * Math.PI / 2 : (z() - 0.5) * 0.7; t.v = false; t.z = z(); }
-    // Etwa jedes sechste Teil zeigt die Rückseite
-    for (let k = Math.max(1, Math.round(n / 6)); k;) { const t = T[Math.floor(z() * n)]; if (!t.v) { t.v = true; k--; } }
+    // Etwa jedes sechste Teil zeigt die Rückseite, Randteile und innere Teile anteilig
+    const F = this.form.teile, viele = Math.max(1, Math.round(n / 6)), rand = T.filter((_, i) => F[i].rand), innen = T.filter((_, i) => !F[i].rand), amRand = Math.max(1, Math.round(viele * rand.length / n));
+    for (const [l, wieviel] of [[rand, amRand], [innen, viele - amRand]]) for (let k = Math.min(wieviel, l.length); k > 0;) { const t = l[Math.floor(z() * l.length)]; if (!t.v) { t.v = true; k--; } }
     const weite = 1.6 * u;
     for (let k = 0; k < 90; k++) {
       // Nur Teile aus benachbarten Feldern vergleichen, sonst dauert es bei 2000 Teilen zu lange

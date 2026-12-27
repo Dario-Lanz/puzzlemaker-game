@@ -78,7 +78,7 @@ $("datei").addEventListener("change", e => { const d = e.target.files[0]; e.targ
 // wahl: Einstellungen vom letzten Mal, daten: das gespeicherte ganze Foto, damit es nicht jedes Mal neu komprimiert wird
 function einrichten(l, wahl = {}, daten = null) {
   foto = l; fotoDaten = daten; const r = l.width / l.height, a = Math.max(r, 1 / r);
-  schnitt = { format: a < 1.15 ? "1:1" : a < 1.42 ? "4:3" : "3:2", hoch: r < 1, teile: 24, drehen: false, z: 1, x: l.width / 2, y: l.height / 2, ...wahl, zeiger: new Map(), startwert: Math.floor(Math.random() * 2 ** 31) };
+  schnitt = { format: a < 1.15 ? "1:1" : a < 1.42 ? "4:3" : "3:2", hoch: r < 1, teile: 24, drehen: true, z: 1, x: l.width / 2, y: l.height / 2, ...wahl, zeiger: new Map(), startwert: Math.floor(Math.random() * 2 ** 31) };
   zeige("einrichten"); $("einrichten").innerHTML = '<div id="zuschnitt"><canvas></canvas></div><div id="wahl"></div>'; const c = $("zuschnitt").firstChild;
   c.addEventListener("pointerdown", e => { e.preventDefault(); c.setPointerCapture(e.pointerId); schnitt.zeiger.set(e.pointerId, [e.clientX, e.clientY]); fasse(); });
   c.addEventListener("pointermove", e => { if (!schnitt?.zeiger.has(e.pointerId)) return; schnitt.zeiger.set(e.pointerId, [e.clientX, e.clientY]); const m = mitte(), g = schnitt.griff, p = passform(); schnitt.z = grenzeZ(g.ab && m.ab ? g.z * m.ab / g.ab : g.z); const k = p.k0 * schnitt.z; schnitt.x = g.px - (m.x - p.mx) / k; schnitt.y = g.py - (m.y - p.my) / k; maleSchnitt(true); });
@@ -208,7 +208,7 @@ async function generiere() {
     const klein = jetzt?.id === id ? jetzt.klein : kl.toDataURL("image/jpeg", 0.8), b = await jpeg(l); daten ||= await jpeg(ganz).catch(() => null);
     const sichern = g => speicher.neu(eintrag(jetzt?.id === id ? jetzt : { id, spiel, klein }), b, "image/jpeg", g);
     // Reicht der Platz nicht für beides, dann ohne das ganze Foto
-    await sichern(daten && { daten, wahl: { format, hoch, teile, drehen, z, x, y } }).catch(() => sichern(null));
+    await sichern(daten && { daten, wahl: { format, hoch, teile, drehen, z, x, y, gemischt: true } }).catch(() => sichern(null));
     if (jetzt?.id === id) jetzt.da = true; navigator.storage?.persist?.().catch(() => {});
   } catch { fehlerSpeicher(); }
 }
@@ -222,10 +222,11 @@ function beginne(wer, l, form) {
 }
 // Fertiges Bild noch einmal: alle Einstellungen wie zuletzt, das ganze Foto. Der fertige Eintrag bleibt, es entsteht ein neuer.
 async function nochmal() {
-  if (!jetzt?.spiel?.fertig()) return; const { id, spiel: { n, s } } = jetzt, l = tisch.bild, fertig = sichere(); jetzt = null; tisch.schliesse(); await fertig;
-  try { const g = await speicher.holeGanz(id); if (g) return einrichten(await ausDaten(new Blob([g.daten], { type: "image/jpeg" })), g.wahl, g.daten); } catch {}
+  if (!jetzt?.spiel?.fertig()) return; const { id, spiel: { n } } = jetzt, l = tisch.bild, fertig = sichere(); jetzt = null; tisch.schliesse(); await fertig;
+  // Bis 1.6.2 war „Verdrehte Teile“ von sich aus aus. Ein altes „aus“ war also keine Entscheidung und zählt nicht.
+  try { const g = await speicher.holeGanz(id); if (g) return einrichten(await ausDaten(new Blob([g.daten], { type: "image/jpeg" })), { ...g.wahl, drehen: g.wahl.gemischt ? g.wahl.drehen : true }, g.daten); } catch {}
   // Vor 1.6.1 gespeichert: nur das zugeschnittene Bild ist da
-  einrichten(l, { teile: ANZAHLEN.find(a => raster(l.width, l.height, a).anzahl === n) || n, drehen: !!s.drehen });
+  einrichten(l, { teile: ANZAHLEN.find(a => raster(l.width, l.height, a).anzahl === n) || n });
 }
 async function ausDaten(b) { const u = URL.createObjectURL(b), i = new Image(); try { i.src = u; await i.decode(); const l = leinwand(i.naturalWidth, i.naturalHeight); l.getContext("2d").drawImage(i, 0, 0); return l; } finally { URL.revokeObjectURL(u); } }
 const eintrag = j => ({ id: j.id, zeit: Date.now(), klein: j.klein, n: j.spiel.n, gelegt: j.spiel.gelegt(), fertig: j.spiel.fertig(), stand: j.spiel.s });
