@@ -140,6 +140,18 @@ tisch.vorlageWeicht = () => {
 };
 // Vorlage eingeblendet oder bewegt, oder der ganze Tisch ist wieder zu sehen
 const vorlageLiegt = still => { if (einst.verdraengt) tisch.macheVorlageFrei(still); else if (einst.schaleSchiebt) tisch.vorlageWeicht(); };
+// Hinweis neben den Teilen, die gerade eingerastet sind: nur bei den ersten drei Malen in jedem Puzzle
+let sitzen = [], sitztUhr = 0;
+const sitztWeg = () => { sitzen = []; $("sitzt").hidden = true; };
+function zeigeSitzt() {
+  if (!sitzen.length || !tisch.spiel) return; const k = $("sitzt"), F = tisch.spiel.form, v = tisch.v, f = tisch.frei, u = F.u * v.k * 0.7, X = sitzen.map(i => v.x + F.teile[i].hx * v.k), Y = sitzen.map(i => v.y + F.teile[i].hy * v.k);
+  const oben = Math.min(...Y) - u - 8, unten = Math.max(...Y) + u + 8, b = k.offsetWidth, h = k.offsetHeight, V = tisch.vorlageOrt(), x = Math.max(8, Math.min(f.b - b - 8, (Math.min(...X) + Math.max(...X) - b) / 2)), passt = y => y >= f.o + 6 && y + h <= f.o + f.h - 6;
+  // Lieber darüber. Darunter, wenn oben kein Platz ist oder dort die Vorlage liegt
+  const l = [oben - h, unten].filter(passt), frei = l.find(y => !V || x + b < V.left || x > V.right || y + h < V.top || y > V.bottom); k.style.left = x + "px"; k.style.top = (frei ?? l[0] ?? Math.max(f.o + 6, Math.min(f.o + f.h - h - 6, oben - h))) + "px";
+}
+tisch.sitzt = l => {
+  const s = tisch.spiel.s; if ((s.hinweise || 0) >= 3) return; s.hinweise = (s.hinweise || 0) + 1; sitzen = l; const k = $("sitzt"); k.textContent = t("sitzt", l.length); k.hidden = false; k.style.left = "0"; zeigeSitzt(); clearTimeout(sitztUhr); sitztUhr = setTimeout(sitztWeg, 3000);
+};
 let neueSchalen = false;
 $("fenster").addEventListener("close", () => { const q = jetzt?.spiel && !jetzt.spiel.s.schale && tisch.schalen().at(-1); if (neueSchalen && q && !tisch.siehtSchale(q)) sage(t("schaleAbseits"), 6000); neueSchalen = false; });
 tisch.nameNeu = id => t("schaleName", id);
@@ -260,7 +272,7 @@ let ruhig = 0;
 function melde(art) {
   if (art === "greifen") ton.wecke();
   else if (art === "klick") { if (einst.ton) ton.klick(); }
-  else if (art === "sicht") { ganz(); clearTimeout(ruhig); ruhig = setTimeout(() => { if (jetzt?.spiel && tisch.spiel && !tisch.film && tisch.istGanz()) vorlageLiegt(true); }, 350); }
+  else if (art === "sicht") { ganz(); zeigeSitzt(); clearTimeout(ruhig); ruhig = setTimeout(() => { if (jetzt?.spiel && tisch.spiel && !tisch.film && tisch.istGanz()) vorlageLiegt(true); }, 350); }
   else if (art === "sieb") auswahlleiste();
   else if (art === "ziel") zeigeZiel();
   else if (art === "sammeln") { sammelhinweis(); auswahlleiste(); }
@@ -270,7 +282,7 @@ function melde(art) {
   else if (art === "stand") { zaehle(); randPruefen(); auswahlleiste(); clearTimeout(spaet); spaet = setTimeout(sichere, 250); }
   else if (art === "schritte") { randPruefen(); schritte(); }
   else if (art === "rand") { leiste(); sage(t("randFertig")); }
-  else if (art === "fertig") { geschafft(); sichere(); }
+  else if (art === "fertig") { sitztWeg(); geschafft(); sichere(); }
 }
 
 // ---------- Menü und Anleitung ----------
@@ -289,7 +301,7 @@ function anleitung() {
   fenster(titel("anleitung") + `<div class="gesten">${karten}</div>${pc ? `<p class="leise">${t("tasten", istMac)}</p>` : feinerZeiger() ? `<p class="leise">${t("maus")}</p>` : ""}<button class="knopf haupt" data-a="zu">${t(jetzt ? "los" : "schliessen")}</button>`, true);
 }
 const frage = (k, info, ja, id = "") => fenster(titel(k) + `<p>${t(info)}</p><div class="paar"><button class="knopf" data-a="zu">${t("nein")}</button><button class="knopf haupt" data-a="${ja}" data-id="${id}">${t(ja === "abbrechenJa" ? "abbrechenJa" : "loeschen")}</button></div>`);
-async function verlasse(loeschen) { zu(); const id = jetzt?.id, da = jetzt?.da; if (loeschen) { clearTimeout(spaet); jetzt = null; if (id) await speicher.loesche(id).catch(() => {}); } else if (da) await sichere(); tisch.schliesse(); await start(); }
+async function verlasse(loeschen) { zu(); sitztWeg(); const id = jetzt?.id, da = jetzt?.da; if (loeschen) { clearTimeout(spaet); jetzt = null; if (id) await speicher.loesche(id).catch(() => {}); } else if (da) await sichere(); tisch.schliesse(); await start(); }
 
 const TUN = {
   menue, einstellungen, anleitung, zu,
@@ -300,7 +312,7 @@ const TUN = {
   nochmal,
   generiere, schalte: e => { setze(e.k, !einst[e.k]); if (e.k === "wach") wachen(); if (e.k === "ton" && einst.ton) { ton.wecke(); setTimeout(ton.klick, 60); } if (e.k === "verdraengt" && einst.verdraengt) tisch.macheVorlageFrei(); if (e.k === "schaleSchiebt" && einst.schaleSchiebt) tisch.macheSchalenFrei(); tisch.alt = true; tisch.neu(); einstellungen(); }, waehle: e => { setze(e.k, e.w); aussehen(); einstellungen(); },
   vorlage: () => { setze("vorlage", { ...einst.vorlage, an: !einst.vorlage.an }); leiste(); vorlageLiegt(); },
-  unterlage: unterlagen, unterlageWahl: e => { setze("unterlage", e.w); tisch.alt = true; tisch.neu(); for (const b of $("fenster").querySelectorAll("[data-w]")) b.setAttribute("aria-pressed", b.dataset.w === e.w); }, schrittZurueck: () => tisch.schrittZurueck(), schrittVor: () => tisch.schrittVor(),
+  unterlage: unterlagen, unterlageWahl: e => { setze("unterlage", e.w); tisch.alt = true; tisch.neu(); for (const b of $("fenster").querySelectorAll("[data-w]")) b.setAttribute("aria-pressed", b.dataset.w === e.w); }, schrittZurueck: () => { sitztWeg(); tisch.schrittZurueck(); }, schrittVor: () => tisch.schrittVor(),
   vorschau: () => { tisch.vorschau = !tisch.vorschau; tisch.alt = true; tisch.neu(); leiste(); }, ordnung, rand: () => { zu(); tisch.ordne("rand"); }, ordnen: () => { zu(); tisch.ordne("ordnen"); }, unordnung: () => { zu(); tisch.ordne("unordnung"); },
   schalen: () => schalenFenster(), schale: () => { tisch.setzeSchale(true); leiste(); }, sieb: e => tisch.setzeSieb(e.w), ansicht: e => { zu(); tisch.setzeSchale(e.w === "rand"); leiste(); },
   schaleNeu: () => tisch.neueSchale(), schaleNeuF: () => { tisch.neueSchale(); schalenFenster(); neueSchalen = true; }, faerbe: e => { tisch.faerbe(+e.id); schalenFenster(); sammelhinweis(); }, sammle: e => tisch.sammle(tisch.sammelt === +e.id ? 0 : +e.id),

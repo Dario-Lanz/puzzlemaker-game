@@ -264,7 +264,9 @@ export class Tisch {
   schrittZurueck() { this.gehe(this.zurueckListe, this.vorListe); }
   schrittVor() { this.gehe(this.vorListe, this.zurueckListe); }
 
-  abschluss() { this.schritt(); if (this.nurRand) { this.randMerken(); if (this.spiel.randFertig()) { this.nurRand = false; this.melde("rand"); } } this.alt = true; this.neu(); this.melde("stand"); if (this.spiel.fertig()) this.feier(); }
+  // Teile, die durch diesen Zug fest geworden sind
+  neuFest() { const v = this.vorher; return v ? this.spiel.s.teile.map((t, i) => t.fest && !v.teile[i].fest ? i : -1).filter(i => i >= 0) : []; }
+  abschluss() { const fest = this.neuFest(); if (fest.length && !this.spiel.fertig()) this.sitzt?.(fest); this.schritt(); if (this.nurRand) { this.randMerken(); if (this.spiel.randFertig()) { this.nurRand = false; this.melde("rand"); } } this.alt = true; this.neu(); this.melde("stand"); if (this.spiel.fertig()) this.feier(); }
 
   ordne(art) {
     if (this.halt || this.film) return; const T = this.spiel.s.teile, von = T.map(t => [t.x, t.y, t.r * V + t.w]), war = this.schaleAn(), orte = this.schalenOrte(); this.merke(); this.spiel.s.schale = false; this.sieb = "alle"; if (war) this.melde("schale"); if (art === "unordnung") this.spiel.unordnen(this.seiten); else this.spiel.verteile(this.seiten, art); this.stelleSchalen(orte); this.schiebeUnterVorlage(); this.schritt();
