@@ -4,7 +4,7 @@ import { Spiel } from "./spiel.js";
 import { FARBEN } from "./feldschalen.js";
 import { Tisch } from "./tisch.js";
 import * as speicher from "./speicher.js";
-import { einst, setze } from "./speicher.js";
+import { einst, setze, setzeModus } from "./speicher.js";
 import { BEISPIELE, FOTOS, beispiel } from "./beispiele.js";
 import * as ton from "./ton.js";
 import { muster } from "./unterlagen.js";
@@ -38,6 +38,8 @@ $("fenster").addEventListener("click", e => { if (e.target === $("fenster")) zu(
 const punkt = (a, s, k, info, haupt) => `<button class="punkt${haupt ? " haupt" : ""}" data-a="${a}">${bild(s)}<span><b>${t(k)}</b>${info ? `<small>${t(info)}</small>` : ""}</span></button>`;
 const titel = (k, zurueck) => `<div class="titel">${zurueck ? `<button class="knopf" data-a="${zurueck}">${bild("zurueck")}${t("zurueck")}</button>` : ""}<h2>${t(k)}</h2></div>`;
 const schalter = (k, info, an) => `<button class="schalter" role="switch" aria-checked="${!!an}" data-a="schalte" data-k="${k}"><span><b>${t(k)}</b>${info ? `<small>${t(info)}</small>` : ""}</span><i></i></button>`;
+// Ohne Einrasten zählt nichts mit, das verriete sonst richtige Teile
+const stand = (a, n) => einst.naehe === "aus" ? t("anzahl", n) : t("fortschritt", a, n);
 const auswahl = (k, w) => `<div><b>${t(k)}</b><div class="reihe">${w.map(x => `<button data-a="waehle" data-k="${k}" data-w="${x}" aria-pressed="${einst[k] === x}">${t(x)}</button>`).join("")}</div></div>`;
 
 // ---------- Startbildschirm ----------
@@ -47,7 +49,7 @@ async function start() {
   $("start").innerHTML = `<div class="kopf"><div><h1>${t("name")}</h1><p class="leise">${t("start")}</p></div><button class="knopf" data-a="menue">${bild("menue")}${t("menue")}</button></div>
     ${neueFassung ? `<button class="knopf" data-a="neuLaden">${bild("laden")}${t("neueVersion")}</button>` : ""}
     <button class="gross" data-a="foto">${bild("foto")}<span><b>${t("fotoWaehlen")}</b><span>${t(amRechner() ? "fotoInfoRechner" : "fotoInfo")}</span></span></button>
-    ${l.length ? `<section><h2>${t("angefangen")}</h2><div class="karten">${l.map(e => `<div class="stand"><button class="karte" data-a="oeffne" data-id="${e.id}"><img src="${e.klein}" alt=""><span>${e.fertig ? t("fertigText", e.n) : t("weiter")}</span><span class="leise">${e.fertig ? "" : t("fortschritt", e.gelegt, e.n)}</span></button><button class="weg" data-a="loescheFrage" data-id="${e.id}" aria-label="${t("loeschen")}">${bild("weg")}</button></div>`).join("")}</div></section>` : ""}
+    ${l.length ? `<section><h2>${t("angefangen")}</h2><div class="karten">${l.map(e => `<div class="stand"><button class="karte" data-a="oeffne" data-id="${e.id}"><img src="${e.klein}" alt=""><span>${e.fertig ? t("fertigText", e.n) : t("weiter")}</span><span class="leise">${e.fertig ? "" : stand(e.gelegt, e.n)}</span></button><button class="weg" data-a="loescheFrage" data-id="${e.id}" aria-label="${t("loeschen")}">${bild("weg")}</button></div>`).join("")}</div></section>` : ""}
     <section><h2>${t("beispiele")}</h2><div class="karten">${[...FOTOS, ...Object.keys(BEISPIELE)].map(n => `<button class="karte" data-a="beispiel" data-n="${n}"><img ${FOTOS.includes(n) ? `src="assets/klein-${n}.jpg"` : `data-b="${n}"`} alt=""><span>${t(n)}</span><span></span></button>`).join("")}</div></section>
     <div class="fuss leise"><p>${t("privat")}</p>${navigator.standalone === false ? `<p>${t("installieren")}</p>` : ""}<p>${t("urheber")} · ${t("version", VERSION)}</p></div>`;
   if (!bildchen) { await new Promise(r => setTimeout(r, 30)); bildchen = {}; for (const n in BEISPIELE) bildchen[n] = beispiel(n, 480).toDataURL("image/jpeg", 0.85); }
@@ -123,7 +125,7 @@ function teileInfo() {
 // ---------- Puzzle ----------
 function leiste() {
   const b = (a, s, k, an) => `<button data-a="${a}"${an === undefined ? "" : ` aria-pressed="${an}"`}${TASTE[a] && feinerZeiger() ? ` title="${t("taste", TASTE[a])}"` : ""}>${bild(s)}${t(k)}</button>`, f = jetzt?.spiel.fertig();
-  $("leiste").innerHTML = `${b("menue", "menue", "menue")}${f ? "" : b("schrittZurueck", "undo", "schrittZurueck") + b("schrittVor", "redo", "schrittVor")}<div id="stand"></div>${f ? "" : `<div id="hilfen">${b("vorlage", "bild", "vorlage", einst.vorlage.an)}${b("vorschau", "auge", "vorschau", tisch.vorschau)}${randKnopf() ? b("nurRand", "nurRand", "nurRand", tisch.nurRand) : ""}${b("schalen", "schale", "schalen")}${b("ordnung", "ordnen", "ordnung")}${b("alles", "alles", "alles")}</div>`}`; zaehle(); schritte(); vorlage(); auswahlleiste();
+  $("leiste").innerHTML = `${b("menue", "menue", "menue")}${f ? "" : b("schrittZurueck", "undo", "schrittZurueck") + b("schrittVor", "redo", "schrittVor")}<div id="stand"></div>${f ? "" : `<div id="hilfen">${b("vorlage", "bild", "vorlage", einst.vorlage.an)}${einst.rahmen ? b("vorschau", "auge", "vorschau", tisch.vorschau) : ""}${randKnopf() ? b("nurRand", "nurRand", "nurRand", tisch.nurRand) : ""}${b("schalen", "schale", "schalen")}${b("ordnung", "ordnen", "ordnung")}${b("alles", "alles", "alles")}</div>`}`; zaehle(); schritte(); vorlage(); auswahlleiste();
 }
 const randKnopf = () => !jetzt.spiel.randFertig() && !jetzt.spiel.s.schale;
 // ---------- Schale: Auswahl nach Rand und Farben ----------
@@ -222,7 +224,7 @@ function vorlage() {
 // Blass, solange der ganze Tisch zu sehen ist
 function ganz() { $("leiste").querySelector("[data-a=alles]")?.classList.toggle("matt", !tisch.spiel || tisch.istGanz()); }
 function schritte() { ganz(); const a = $("leiste").querySelector("[data-a=schrittZurueck]"), v = $("leiste").querySelector("[data-a=schrittVor]"); if (a) { a.disabled = !tisch.zurueckListe?.length; v.disabled = !tisch.vorListe?.length; } }
-function zaehle() { if ($("stand") && jetzt) $("stand").textContent = t("fortschritt", jetzt.spiel.gelegt(), jetzt.spiel.n); }
+function zaehle() { if ($("stand") && jetzt) $("stand").textContent = stand(jetzt.spiel.gelegt(), jetzt.spiel.n); }
 async function generiere() {
   const p = passform(), k = p.k0 * schnitt.z, b = p.b / k, h = p.h / k, f = Math.min(schnitt.teile > 300 ? BILD_MAX : 2000, Math.max(schnitt.teile > 300 ? 2000 : 1200, b, h)) / Math.max(b, h), l = leinwand(b * f, h * f), c = l.getContext("2d");
   c.imageSmoothingQuality = "high"; c.drawImage(foto, schnitt.x - b / 2, schnitt.y - h / 2, b, h, 0, 0, l.width, l.height);
@@ -288,7 +290,10 @@ function melde(art) {
 // ---------- Menü und Anleitung ----------
 const menue = () => fenster(titel("menue") + (jetzt ? punkt("zu", "weiter", "weiter", "", true) : "") + punkt("anleitung", "frage", "anleitung") + punkt("unterlage", "tisch", "unterlage", "unterlageInfo") + punkt("einstellungen", "regler", "einstellungen") + (jetzt ? punkt("start", "spaeter", "spaeter", "spaeterInfo") + punkt("abbrechen", "kreuz", "abbrechen", "abbrechenInfo") : `<button class="knopf" data-a="zu">${t("schliessen")}</button>`));
 const ordnung = () => fenster(titel("ordnung") + punkt("ordnen", "ordnen", "aufraeumen", "aufraeumenInfo") + (jetzt.spiel.randFertig() ? "" : punkt("rand", "rand", "rand", "randInfo")) + punkt("unordnung", "unordnung", "unordnung", "unordnungInfo") + `<button class="knopf" data-a="zu">${t("schliessenX")}</button>`);
-const einstellungen = () => { const y = $("fenster").scrollTop; fenster(titel("einstellungen", "menue") + schalter("ton", "", einst.ton) + schalter("hinweis", "hinweisInfo", einst.hinweis) + schalter("umrisse", "umrisseInfo", einst.umrisse) + schalter("verdraengt", "verdraengtInfo", einst.verdraengt) + schalter("schaleSchiebt", "schaleSchiebtInfo", einst.schaleSchiebt) + schalter("wach", "", einst.wach) + auswahl("naehe", ["genau", "normal", "leicht"]) + auswahl("licht", ["auto", "hell", "dunkel"]) + (feinerZeiger() ? auswahl("scrollen", ["auto", "schiebt", "zoomt"]) : "")); $("fenster").scrollTop = y; };
+// Die Erklärung der Modi ist zu, bis man auf das Fragezeichen tippt
+let hilfe = false;
+const modusWahl = () => { const m = ["eigene", "einfach", "profi"]; return auswahl("modus", m).replace("</b>", `</b><button class="hilfe" data-a="modusHilfe" aria-expanded="${hilfe}" aria-label="${t("modusHilfe")}">?</button>`).replace("<div>", `<div class="modus">`) + (hilfe ? `<dl class="erklaert">${m.map(x => `<dt>${t(x)}</dt><dd>${t(x + "Info")}</dd>`).join("")}</dl>` : ""); };
+const einstellungen = () => { const y = $("fenster").scrollTop; fenster(titel("einstellungen", "menue") + modusWahl() + schalter("rahmen", "rahmenInfo", einst.rahmen) + (einst.rahmen ? schalter("umrisse", "umrisseInfo", einst.umrisse) : "") + schalter("hinweis", "hinweisInfo", einst.hinweis) + auswahl("naehe", ["aus", "genau", "normal", "leicht"]) + schalter("ton", "", einst.ton) + schalter("verdraengt", "verdraengtInfo", einst.verdraengt) + schalter("schaleSchiebt", "schaleSchiebtInfo", einst.schaleSchiebt) + schalter("wach", "", einst.wach) + auswahl("licht", ["auto", "hell", "dunkel"]) + (feinerZeiger() ? auswahl("scrollen", ["auto", "schiebt", "zoomt"]) : "") + `<p class="version leise">${t("version", VERSION)}<br>${t("urheber")}</p>`); $("fenster").scrollTop = y; };
 const unterlagen = () => { const m = muster(); fenster(titel("unterlage", "menue") + `<div class="unterlagen">${Object.keys(m).map(n => `<button data-a="unterlageWahl" data-w="${n}" aria-pressed="${einst.unterlage === n}"><img src="${m[n]}" alt="">${t(n)}</button>`).join("")}</div><button class="knopf haupt" data-a="zu">${t("schliessen")}</button>`); };
 let steinPfad = "";
 function stein() { if (!steinPfad) { const f = zerlege({ B: 156, H: 156, spalten: 3, zeilen: 3, startwert: 4 }).teile[4]; let d = ""; zeichnePfad({ moveTo: (x, y) => { d += `M${x} ${y}`; }, bezierCurveTo: (...a) => { d += `C${a.map(x => x.toFixed(1)).join(" ")}`; } }, f.seiten, f.hx - 100, f.hy - 60); steinPfad = d + "z"; } return `<path class="stein" d="${steinPfad}"/>`; }
@@ -304,13 +309,13 @@ const frage = (k, info, ja, id = "") => fenster(titel(k) + `<p>${t(info)}</p><di
 async function verlasse(loeschen) { zu(); sitztWeg(); const id = jetzt?.id, da = jetzt?.da; if (loeschen) { clearTimeout(spaet); jetzt = null; if (id) await speicher.loesche(id).catch(() => {}); } else if (da) await sichere(); tisch.schliesse(); await start(); }
 
 const TUN = {
-  menue, einstellungen, anleitung, zu,
+  menue, einstellungen: () => { hilfe = false; einstellungen(); }, modusHilfe: () => { hilfe = !hilfe; einstellungen(); }, anleitung, zu,
   foto: () => $("datei").click(), beispiel: e => FOTOS.includes(e.n) ? ladeBeispiel(e.n) : einrichten(beispiel(e.n)), start: () => { foto = schnitt = null; return verlasse(false); }, oeffne: e => oeffne(e.id),
   loescheFrage: e => frage("loeschenFrage", "loeschenInfo", "loesche", e.id), loesche: async e => { zu(); await speicher.loesche(e.id); start(); },
   abbrechen: () => frage("abbrechenFrage", "abbrechenWarnung", "abbrechenJa"), abbrechenJa: () => verlasse(true),
   schnitt: e => { if (e.k === "drehen") schnitt.drehen = !schnitt.drehen; else if (e.k === "hoch") schnitt.hoch = e.w === "hoch"; else schnitt[e.k] = e.k === "teile" ? +e.w : e.w; zeichneWahl(); maleSchnitt(true); },
   nochmal,
-  generiere, schalte: e => { setze(e.k, !einst[e.k]); if (e.k === "wach") wachen(); if (e.k === "hinweis") sitztWeg(); if (e.k === "ton" && einst.ton) { ton.wecke(); setTimeout(ton.klick, 60); } if (e.k === "verdraengt" && einst.verdraengt) tisch.macheVorlageFrei(); if (e.k === "schaleSchiebt" && einst.schaleSchiebt) tisch.macheSchalenFrei(); tisch.alt = true; tisch.neu(); einstellungen(); }, waehle: e => { setze(e.k, e.w); aussehen(); einstellungen(); },
+  generiere, schalte: e => { setze(e.k, !einst[e.k]); if (e.k === "wach") wachen(); if (e.k === "hinweis") sitztWeg(); if (e.k === "rahmen" && jetzt?.spiel) { tisch.vorschau = false; leiste(); } if (e.k === "ton" && einst.ton) { ton.wecke(); setTimeout(ton.klick, 60); } if (e.k === "verdraengt" && einst.verdraengt) tisch.macheVorlageFrei(); if (e.k === "schaleSchiebt" && einst.schaleSchiebt) tisch.macheSchalenFrei(); tisch.alt = true; tisch.neu(); einstellungen(); }, waehle: e => { if (e.k === "modus") { setzeModus(e.w); if (e.w === "profi") setze("vorlage", { ...einst.vorlage, an: false }); } else setze(e.k, e.w); if (jetzt?.spiel) { if (!einst.rahmen) tisch.vorschau = false; leiste(); } tisch.alt = true; tisch.neu(); aussehen(); einstellungen(); },
   vorlage: () => { setze("vorlage", { ...einst.vorlage, an: !einst.vorlage.an }); leiste(); vorlageLiegt(); },
   unterlage: unterlagen, unterlageWahl: e => { setze("unterlage", e.w); tisch.alt = true; tisch.neu(); for (const b of $("fenster").querySelectorAll("[data-w]")) b.setAttribute("aria-pressed", b.dataset.w === e.w); }, schrittZurueck: () => { sitztWeg(); tisch.schrittZurueck(); }, schrittVor: () => tisch.schrittVor(),
   vorschau: () => { tisch.vorschau = !tisch.vorschau; tisch.alt = true; tisch.neu(); leiste(); }, ordnung, rand: () => { zu(); tisch.ordne("rand"); }, ordnen: () => { zu(); tisch.ordne("ordnen"); }, unordnung: () => { zu(); tisch.ordne("unordnung"); },

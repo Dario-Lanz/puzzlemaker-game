@@ -15,7 +15,12 @@ export const neu = (eintrag, daten, art, ganz) => tu(["stand", "bild"], "readwri
 export const sichere = eintrag => tu(["stand"], "readwrite", s => { s.put(eintrag); });
 export const loesche = id => tu(["stand", "bild"], "readwrite", (s, b) => { s.delete(id); b.delete(id); });
 
-const VORGABE = { ton: true, hinweis: true, naehe: "normal", umrisse: false, licht: "auto", unterlage: "holz", wach: true, scrollen: "auto", verdraengt: true, schaleSchiebt: true, vorlage: { an: true, x: 0.5, y: 0.5, b: 0 }, erklaert: false };
+const VORGABE = { rahmen: true, ton: true, hinweis: true, naehe: "normal", umrisse: false, licht: "auto", unterlage: "holz", wach: true, scrollen: "auto", verdraengt: true, schaleSchiebt: true, vorlage: { an: true, x: 0.5, y: 0.5, b: 0 }, erklaert: false };
 export const einst = { ...VORGABE };
 try { Object.assign(einst, JSON.parse(localStorage.getItem("puzzlemaker.einst") || "{}")); } catch {}
-export function setze(k, w) { einst[k] = w; try { localStorage.setItem("puzzlemaker.einst", JSON.stringify(einst)); } catch {} }
+// Ein Modus stellt nur diese Einstellungen gemeinsam um. Wer eine davon selbst ändert, ist bei „Eigene“
+export const MODI = { einfach: { rahmen: true, umrisse: false, hinweis: true, naehe: "normal" }, profi: { rahmen: false, umrisse: false, hinweis: false, naehe: "aus" } };
+const auszug = () => Object.fromEntries(Object.keys(MODI.einfach).map(k => [k, einst[k]]));
+einst.modus ||= "eigene";
+export function setzeModus(m) { if (einst.modus === "eigene") einst.eigene = auszug(); Object.assign(einst, MODI[m] || einst.eigene); setze("modus", m); }
+export function setze(k, w) { einst[k] = w; if (k in MODI.einfach) { einst.modus = "eigene"; einst.eigene = auszug(); } try { localStorage.setItem("puzzlemaker.einst", JSON.stringify(einst)); } catch {} }

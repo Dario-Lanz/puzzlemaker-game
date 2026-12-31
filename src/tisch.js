@@ -30,7 +30,7 @@ export class Tisch {
 
   oeffne(spiel, bild) {
     Object.assign(this, { spiel, bild, halt: null, film: null, flug: null, effekte: [], modus: null, nurRand: false, vorschau: false, ohneFugen: 0, liste: null, sieb: "alle", rollen: 0, schwungrad: null, wisch: null, feld: null, ziel: null, sammelt: 0, fliegt: [] });
-    this.mausNull(); this.raeume(); this.zeiger.clear(); this.vorrat = []; this.ruecken = []; this.schatten = []; this.zurueckListe = []; this.vorListe = []; this.ruheV = null; this.traege = false; this.pfade = []; this.vorn = 0;
+    spiel.lose = () => this.einst().naehe === "aus"; this.mausNull(); this.raeume(); this.zeiger.clear(); this.vorrat = []; this.ruecken = []; this.schatten = []; this.zurueckListe = []; this.vorListe = []; this.ruheV = null; this.traege = false; this.pfade = []; this.vorn = 0;
     this.brett = leinwand(spiel.s.B, spiel.s.H); this.brettFest = new Set();
     this.naehte = spiel.form.naehte.map(k => { const p = new Path2D(); naehtePfad(p, k); return p; });
     this.naehteAlle = null; this.groesse(); this.einpassen();
@@ -235,9 +235,10 @@ export class Tisch {
   zurueck() { if (this.vorher) for (const i of this.halt.l) { const { x, y, r, w } = this.vorher.teile[i]; Object.assign(this.spiel.s.teile[i], { x, y, r, w }); } this.vorher = null; this.halt = null; this.alt = true; this.neu(); }
   lege(rasten) { const h = this.halt; this.spiel.verschiebe(h.l, h.dx, h.dy); this.halt = null; this.schwinge(h.l, this.restwinkel(h, performance.now()), h.wx + h.dx, h.wy + h.dy); if (rasten) if (h.viele) this.rasteAlle(h.l); else this.einrasten(h.l); if (rasten) this.schiebeUnterVorlage(h.l); this.abschluss(); }
   einrasten(l) {
-    const T = this.spiel.s.teile, u = this.spiel.form.u, naehe = NAEHE[this.einst().naehe] || NAEHE.normal; let neu = this.spiel.raste(T[l[0]].g, naehe);
+    if (this.spiel.lose()) { this.spiel.kleineNachOben(l); if (this.spiel.liegtFertig()) this.spiel.setzeFest(this.spiel.s.teile.map((_, i) => i)); return; }
+    const T = this.spiel.s.teile, u = this.spiel.form.u, naehe = NAEHE[this.einst().naehe] || NAEHE.normal, rahmen = this.einst().rahmen; let neu = this.spiel.raste(T[l[0]].g, naehe, rahmen);
     // Auf kleinen Bildschirmen mindestens 14 Bildpunkte Spielraum
-    if (!neu && this.spiel.schmiege(l, Math.min(0.6 * u, Math.max(0.35 * u, 14 / this.v.k)), this.vomRand(l))) neu = this.spiel.raste(T[l[0]].g, naehe); this.spiel.kleineNachOben(this.spiel.gruppe(T[l[0]].g));
+    if (!neu && rahmen && this.spiel.schmiege(l, Math.min(0.6 * u, Math.max(0.35 * u, 14 / this.v.k)), this.vomRand(l))) neu = this.spiel.raste(T[l[0]].g, naehe); this.spiel.kleineNachOben(this.spiel.gruppe(T[l[0]].g));
     if (neu) { this.effekte.push({ l: neu.length > 40 ? l : neu, t: performance.now() }); this.schwung = null; this.melde("klick"); }
   }
   // Lag das Teil schon am Rand und wurde weggezogen, springt es nicht zurück. Entlang der Linie geschoben bleibt es an ihr, auch bei zittriger Hand.
@@ -322,6 +323,7 @@ export class Tisch {
   teil(c, i, x, y, w, m = 1, sx = this.spiel.s.teile[i].v ? -1 : 1) { const hinten = sx < 0, l = (hinten ? this.ruecken : this.vorrat)[i], g = hinten ? 1 : 0.5; if (!l) return; this.lage(c, x, y, w, m, sx); c.drawImage(l.l, l.x, l.y, l.width, l.height, -l.width * g, -l.height * g, l.width * g * 2, l.height * g * 2); }
   wurf(c, i, x, y, w, m, tief, sx = this.spiel.s.teile[i].v ? -1 : 1) { const s = this.schatten[i]; if (!s) return; this.lage(c, x, y + tief, w, m, sx); c.drawImage(s.l, s.x, s.y, s.width, s.height, -s.width * 2, -s.height * 2, s.width * 4, s.height * 4); }
   rahmen(c, sicht = 1) {
+    if (!this.einst().rahmen) return;
     const { B, H } = this.spiel.s, r = this.spiel.form.u * 0.05 + 3; this.lage(c); c.globalAlpha = sicht;
     c.fillStyle = "rgba(0,0,0,.16)"; c.fillRect(-r, -r, B + 2 * r, H + 2 * r); c.fillStyle = "rgba(0,0,0,.1)"; c.fillRect(0, 0, B, H);
     c.lineWidth = 1.5 / this.v.k; c.strokeStyle = "rgba(255,255,255,.35)"; c.strokeRect(-r, -r, B + 2 * r, H + 2 * r);

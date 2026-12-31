@@ -20,8 +20,25 @@ export class Spiel {
   }
   get n() { return this.s.teile.length; }
   gruppe(g) { const l = []; this.s.teile.forEach((t, i) => { if (t.g === g) l.push(i); }); return l; }
-  gruppen() { const m = new Map(); this.s.teile.forEach((t, i) => m.has(t.g) ? m.get(t.g).push(i) : m.set(t.g, [i])); return m; }
-  gelegt() { let n = 0; for (const l of this.gruppen().values()) if (l.length > 1 || this.s.teile[l[0]].fest) n += l.length; return n; }
+  verbundene() { const m = new Map(); this.s.teile.forEach((t, i) => m.has(t.g) ? m.get(t.g).push(i) : m.set(t.g, [i])); return m; }
+  // Was beim Aufräumen und Wegschieben zusammenbleibt: verbundene Teile, ohne Einrasten auch lose aneinandergelegte.
+  // Ob sie zusammengehören, spielt dabei keine Rolle, sonst verriete es etwas.
+  gruppen() {
+    const m = this.verbundene(); if (!this.lose?.()) return m;
+    const T = this.s.teile, { cb, ch, u } = this.form, tol = NAEHE.leicht * u, z = Math.max(cb, ch) + tol, feld = new Map(), chef = new Map([...m.keys()].map(g => [g, g])), wer = g => { while (chef.get(g) !== g) g = chef.get(g); return g; };
+    T.forEach((t, i) => { if (t.fest || t.a || t.v || t.w) return; const s = Math.floor(t.x / z) * 8192 + Math.floor(t.y / z); feld.has(s) ? feld.get(s).push(i) : feld.set(s, [i]); });
+    for (const [s, l] of feld) for (const q of [0, 1, 8191, 8192, 8193]) for (const i of l) for (const j of feld.get(s + q) || []) {
+      const a = T[i], b = T[j]; if (i === j || (a.r - b.r) % 2) continue; const [w, h] = a.r % 2 ? [ch, cb] : [cb, ch], dx = Math.abs(a.x - b.x), dy = Math.abs(a.y - b.y);
+      if (Math.hypot(dx - w, dy) <= tol || Math.hypot(dx, dy - h) <= tol) chef.set(wer(a.g), wer(b.g));
+    }
+    const neu = new Map(); for (const [g, l] of m) { const k = wer(g); neu.has(k) ? neu.get(k).push(...l) : neu.set(k, l); } return neu;
+  }
+  gelegt() { let n = 0; for (const l of this.verbundene().values()) if (l.length > 1 || this.s.teile[l[0]].fest) n += l.length; return n; }
+  // Ohne Einrasten: Liegt jedes Teil richtig neben seinen Nachbarn? Wo auf dem Tisch, ist egal
+  liegtFertig() {
+    const T = this.s.teile, F = this.form.teile, tol = NAEHE.leicht * this.form.u;
+    return T.every((t, i) => !t.a && !t.v && Math.abs(t.w) <= 0.3 && F[i].nachbarn.every(n => { if (n < 0) return true; const [x, y] = dreh(t.r, F[n].hx - F[i].hx, F[n].hy - F[i].hy); return T[n].r === t.r && Math.hypot(T[n].x - t.x - x, T[n].y - t.y - y) <= tol; }));
+  }
   fertig() { return this.s.teile.every(t => t.fest); }
   randFertig() {
     const l = this.form.teile.map((f, i) => f.rand ? this.s.teile[i] : null).filter(Boolean);
@@ -61,12 +78,13 @@ export class Spiel {
     return [mx, my];
   }
   // Nach dem Loslassen: einrasten. Liefert die beteiligten Teile oder null.
-  raste(g, naehe = NAEHE.normal) {
+  // rahmen: false, wenn er ausgeblendet ist. Dann haften Teile nur aneinander, nicht an einer unsichtbaren Stelle
+  raste(g, naehe = NAEHE.normal, rahmen = true) {
     if (this.s.teile[this.gruppe(g)[0]].a) return null;
     const T = this.s.teile, F = this.form.teile, tol = naehe * this.form.u; let l = this.gruppe(g), traf = false;
     for (let weiter = true; weiter;) {
       weiter = false;
-      if (!T[l[0]].fest && T[l[0]].r === 0) {
+      if (rahmen && !T[l[0]].fest && T[l[0]].r === 0) {
         const t = T[l[0]], dx = F[l[0]].hx - t.x, dy = F[l[0]].hy - t.y;
         if (!T[l[0]].v && Math.hypot(dx, dy) <= tol) { this.setzeFest(l); traf = true; }
       }
@@ -185,10 +203,10 @@ export class Spiel {
   }
   // Einzelne Teile, für die weg(x, y, r) gilt, auf den nächsten freien Fleck legen. Was außerhalb des Rahmens lag, kommt nicht hinein.
   weiche(weg, v, f, weit, nur = null) {
-    const { B, H, teile: T } = this.s, u = this.form.u, m = 0.45 * u, schale = this.s.schale ? () => false : this.unterSchalen(this.s.schalen || []), vorlage = v ? inRechteck(v) : () => false, zahl = new Map(), R = weit + 9 * u, z = 2 * u, feld = new Map(), wo = t => Math.floor(t.x / z) * 8192 + Math.floor(t.y / z);
-    T.forEach(t => { zahl.set(t.g, (zahl.get(t.g) || 0) + 1); if (!t.a) { const s = wo(t); feld.has(s) ? feld.get(s).push(t) : feld.set(s, [t]); } });
+    const { B, H, teile: T } = this.s, u = this.form.u, m = 0.45 * u, schale = this.s.schale ? () => false : this.unterSchalen(this.s.schalen || []), vorlage = v ? inRechteck(v) : () => false, zahl = new Set([...this.gruppen().values()].filter(l => l.length > 1).flat()), R = weit + 9 * u, z = 2 * u, feld = new Map(), wo = t => Math.floor(t.x / z) * 8192 + Math.floor(t.y / z);
+    T.forEach(t => { if (!t.a) { const s = wo(t); feld.has(s) ? feld.get(s).push(t) : feld.set(s, [t]); } });
     T.forEach((t, i) => {
-      if (t.a || t.fest || nur && !nur.has(i) || zahl.get(t.g) > 1 || !weg(t.x, t.y, 0.35 * u)) return; const innen = t.x > -m && t.x < B + m && t.y > -m && t.y < H + m; let best = null;
+      if (t.a || t.fest || nur && !nur.has(i) || zahl.has(i) || !weg(t.x, t.y, 0.35 * u)) return; const innen = t.x > -m && t.x < B + m && t.y > -m && t.y < H + m; let best = null;
       for (let r = 0.3 * u; r < R; r += 0.3 * u) { if (best && r / u > best[0]) break; for (let w = 0; w < 24; w++) {
         const x = t.x + Math.cos(w * Math.PI / 12) * r, y = t.y + Math.sin(w * Math.PI / 12) * r; if (x < f.x0 + m || x > f.x1 - m || y < f.y0 + m || y > f.y1 - m || !innen && x > -m && x < B + m && y > -m && y < H + m || weg(x, y, 0.45 * u) || vorlage(x, y, 0.45 * u) || schale(x, y, 0.45 * u)) continue;
         let p = r / u; const a = Math.floor(x / z), b = Math.floor(y / z); for (let j = a - 1; j <= a + 1; j++) for (let k = b - 1; k <= b + 1; k++) for (const o of feld.get(j * 8192 + k) || []) { const d = Math.hypot(o.x - x, o.y - y) / u; if (o !== t && d < 0.95) p += (0.95 - d) * 24; } if (!best || p < best[0]) best = [p, x, y];
@@ -219,8 +237,8 @@ export class Spiel {
   // Lose Teile ohne Überlappung rund um den Rahmen legen. art: mischen, ordnen oder rand (Randteile nach außen)
   verteile(seiten, art, z = zufall((this.s.startwert + this.hoch) >>> 0)) {
     const { B, H } = this.s, F = this.form, T = this.s.teile, platz = 2 * (Math.max(F.cb, F.ch) / 2 + F.ueber) * 1.01, luft = 0.25 * F.u;
-    this.ausSchale(); for (const t of T) t.w = 0;
-    const lose = [...this.gruppen().values()].filter(l => !T[l[0]].fest && !T[l[0]].a).map(l => ({ l, k: this.kasten(l), rand: l.some(i => F.teile[i].rand), zufall: z() }));
+    this.ausSchale(); const alle = [...this.gruppen().values()]; for (const t of T) t.w = 0;
+    const lose = alle.filter(l => !T[l[0]].fest && !T[l[0]].a).map(l => ({ l, k: this.kasten(l), rand: l.some(i => F.teile[i].rand), zufall: z() }));
     const mx = Math.max(1, Math.floor((B + 2 * luft) / platz)), my = Math.max(1, Math.floor((H + 2 * luft) / platz));
     // Alle Tischgrößen mit genug Plätzen, die mit den größten Teilen auf dem Bildschirm zuerst
     const tische = [];
